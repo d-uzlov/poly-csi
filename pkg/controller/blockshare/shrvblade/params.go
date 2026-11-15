@@ -22,7 +22,7 @@ type globalParams struct {
 }
 
 type Params struct {
-	Interfaces string `map:"interfaces"`
+	Interfaces string `map:"interfaces" json:"interfaces"`
 }
 
 const paramsPrefix = "vblade"

@@ -43,15 +43,15 @@ type DispatchBlockFs struct {
 }
 
 type DispatchBlockParams struct {
-	ServerName        string `map:"server" validate:"required"`
-	StorageIdTemplate string `map:"storage.id"`
-	StorageType       string `map:"storage.type" validate:"required"`
-	ShareType         string `map:"share.type"`
-	ShareIdTemplate   string `map:"share.id"`
-	AddressNames      string `map:"address" validate:"required"`
-	ConnectorId       string `map:"connector.id" validate:"required"`
-	BlockPreset       string `map:"connector.preset"`
-	CgroupPreset      string `map:"cgroupPreset"`
+	ServerName        string `map:"server" validate:"required" json:"serverName"`
+	StorageIdTemplate string `map:"storage.id" json:"storageIdTemplate"`
+	StorageType       string `map:"storage.type" validate:"required" json:"storageType"`
+	ShareType         string `map:"share.type" json:"shareType"`
+	ShareIdTemplate   string `map:"share.id" json:"shareIdTemplate"`
+	AddressNames      string `map:"address" validate:"required" json:"addressNames"`
+	ConnectorId       string `map:"connector.id" validate:"required" json:"connectorId"`
+	BlockPreset       string `map:"connector.preset" json:"blockPreset"`
+	CgroupPreset      string `map:"cgroupPreset" json:"cgroupPreset"`
 }
 
 var _ VolumeDriver = &DispatchBlockFs{}

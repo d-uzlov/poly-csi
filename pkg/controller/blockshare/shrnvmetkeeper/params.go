@@ -14,10 +14,10 @@ type globalParams struct {
 }
 
 type params struct {
-	TransportType string `map:"transportType"`
-	NvmetPortName string `map:"nvmetPortName"`
-	ConnectPort   int    `map:"connectPort"`
-	AuthType      string `map:"authType"`
+	TransportType string `map:"transportType" json:"transportType"`
+	NvmetPortName string `map:"nvmetPortName" json:"nvmetPortName"`
+	ConnectPort   int    `map:"connectPort" json:"connectPort"`
+	AuthType      string `map:"authType" json:"authType"`
 
 	// TODO add fallback to reading ListenPort from current nvmet state
 }

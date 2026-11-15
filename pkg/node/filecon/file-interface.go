@@ -32,7 +32,7 @@ type StorageProperties struct {
 }
 
 type BlockDeviceRequirement struct {
-	MinSize int64
+	MinSize int64 `json:"minSize"`
 }
 
 type Manager interface {

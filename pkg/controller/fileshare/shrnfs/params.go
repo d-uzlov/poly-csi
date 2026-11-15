@@ -13,7 +13,7 @@ type globalParams struct {
 }
 
 type Params struct {
-	ShareOptions string `map:"shareOptions"`
+	ShareOptions string `map:"shareOptions" json:"shareOptions"`
 }
 
 const paramsPrefix = "nfs"

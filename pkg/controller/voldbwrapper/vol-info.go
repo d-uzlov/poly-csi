@@ -9,8 +9,8 @@ import (
 const mainVolumeModule = "volume.json"
 
 type VolumeInfo struct {
-	VolumeType string
-	Data json.RawMessage
+	VolumeType string          `json:"volumeType"`
+	Data       json.RawMessage `json:"data"`
 }
 
 func (w Wrapper) SetVolumeInfo(ctx context.Context, info VolumeInfo) error {

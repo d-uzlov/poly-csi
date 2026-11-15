@@ -16,7 +16,7 @@ type globalParams struct {
 }
 
 type params struct {
-	ConnectPort int `map:"connectPort"`
+	ConnectPort int `map:"connectPort" json:"connectPort"`
 }
 
 const paramsPrefix = "nbd"

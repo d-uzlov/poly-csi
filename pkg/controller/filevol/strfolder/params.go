@@ -7,7 +7,7 @@ import (
 )
 
 type params struct {
-	ParentFolder string `map:"parentFolder"`
+	ParentFolder string `map:"parentFolder" json:"parentFolder"`
 }
 
 func parseParams(parser *serialmaps.Parser) (*params, error) {

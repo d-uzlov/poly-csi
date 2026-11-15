@@ -7,7 +7,7 @@ import (
 )
 
 type params struct {
-	VgName string `map:"vgName"`
+	VgName string `map:"vgName" json:"vgName"`
 }
 
 func parseParams(parser *serialmaps.Parser) (*params, error) {

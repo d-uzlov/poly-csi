@@ -7,7 +7,7 @@ import (
 )
 
 type params struct {
-	ShareOptions string `map:"shareOptions"`
+	ShareOptions string `map:"shareOptions" json:"shareOptions"`
 }
 
 func parseParams(parser *serialmaps.Parser) (params, error) {

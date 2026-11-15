@@ -12,9 +12,9 @@ type globalParams struct {
 }
 
 type params struct {
-	Transport  string `map:"transport"`
-	ListenPort string `map:"listenPort"`
-	AuthType   string `map:"authType"`
+	Transport  string `map:"transport" json:"transport"`
+	ListenPort string `map:"listenPort" json:"listenPort"`
+	AuthType   string `map:"authType" json:"authType"`
 }
 
 const paramsPrefix = "lio"

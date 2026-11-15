@@ -71,21 +71,21 @@ type CreateRequest struct {
 type Capabilities struct {
 	// OpaqueType holds storage-specific volume type.
 	// Storage-specific share methods can use this to expose volume to network.
-	OpaqueType OpaqueVolumeType
+	OpaqueType OpaqueVolumeType `json:"opaqueType"`
 
 	// Indicates whether volumes in this storage support instantaneous online snapshots.
-	NativeSnapshot bool
+	NativeSnapshot bool `json:"nativeSnapshot"`
 
 	// LocalSendType holds type of protocol used to send (and receive) volume in pipe.
 	// Since only snapshots can be sent, LocalSendType is meaningless if native snapshots are disabled on storage.
 	// When 2 storage managers report the same LocalSendType method,
 	// dispatcher can use it for optimized storage-specific volume cloning.
-	LocalSendType string
+	LocalSendType string `json:"localSendType"`
 
 	// BlockInitialEmpty indicates that right after initial volume allocation
 	// block device can be safely used without discard and/or zeroing.
 	// Ignored for non-block devices.
-	BlockInitialEmpty bool
+	BlockInitialEmpty bool `json:"blockInitialEmpty"`
 }
 
 type OpaqueVolumeType string
@@ -93,16 +93,16 @@ type OpaqueVolumeType string
 type VolumeState struct {
 	// FsPath is the path in the Server filesystem where volume is available
 	// Can be empty in case volume can not be found in filesystem.
-	FsPath string
+	FsPath string `json:"fsPath"`
 	// Size is byte size of the block device.
-	Size int64
+	Size int64 `json:"size"`
 
 	// Values below are can be optionally set for optimized filesystem formatting.
 
 	// minimum write size without read-modify-write
-	RMWSize int64
+	RMWSize int64 `json:"rmwSize"`
 	// minimum size for performance
-	OptimalWriteSize int64
+	OptimalWriteSize int64 `json:"optimalWriteSize"`
 	// maximum size that is guaranteed to atomically succeed of fail
-	AtomicSize int64
+	AtomicSize int64 `json:"atomicSize"`
 }

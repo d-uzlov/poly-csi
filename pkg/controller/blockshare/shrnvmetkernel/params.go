@@ -42,9 +42,9 @@ type globalParams struct {
 }
 
 type params struct {
-	TransportType string `map:"transportType"`
-	NvmetPortName string `map:"nvmetPortName"`
-	ConnectPort   int    `map:"connectPort"`
+	TransportType string `map:"transportType" json:"transportType"`
+	NvmetPortName string `map:"nvmetPortName" json:"nvmetPortName"`
+	ConnectPort   int    `map:"connectPort" json:"connectPort"`
 }
 
 const paramsPrefix = "nvmet"

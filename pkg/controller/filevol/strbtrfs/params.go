@@ -7,8 +7,8 @@ import (
 )
 
 type params struct {
-	ParentPath    string `map:"parentPath"`
-	CustomOptions string `map:"customOptions"`
+	ParentPath    string `map:"parentPath" json:"parentPath"`
+	CustomOptions string `map:"customOptions" json:"customOptions"`
 }
 
 func parseParams(parser *serialmaps.Parser) (*params, error) {

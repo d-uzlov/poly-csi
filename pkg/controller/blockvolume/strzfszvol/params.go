@@ -7,9 +7,9 @@ import (
 )
 
 type params struct {
-	ParentDataset      string `map:"parentDataset"`
-	VolBlockSize       string `map:"volblocksize"`
-	ReservationPercent string `map:"reservedPercent"`
+	ParentDataset      string `map:"parentDataset" json:"parentDataset"`
+	VolBlockSize       string `map:"volblocksize" json:"volBlockSize"`
+	ReservationPercent string `map:"reservedPercent" json:"reservationPercent"`
 }
 
 func parseParams(parser *serialmaps.Parser) (*params, error) {
