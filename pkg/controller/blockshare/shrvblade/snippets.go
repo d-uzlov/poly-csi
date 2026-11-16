@@ -135,11 +135,11 @@ func (s *Snippets) writeShelfStateUnsafe(ctx context.Context, state ShelfState) 
 }
 
 func (s *Snippets) allocateSlot(ctx context.Context, name string) (shelf int, slot int, err error) {
-	release, err := s.tr.Cmds().CreateLock(ctx, s.gp.ConfigDir+lockFile, 10*time.Second)
+	lock := s.tr.Cmds().PersistentLock(s.gp.ConfigDir + lockFile)
+	ctx, err = transport.LockInBackground(ctx, lock, time.Second)
 	if err != nil {
 		return 0, 0, err
 	}
-	defer release(ctx)
 
 	currentShelf, currentSlot, err := s.readIndexUnsafe(ctx)
 	shelfState, err := s.readShelfStateUnsafe(ctx, currentShelf)
@@ -176,11 +176,11 @@ func (s *Snippets) allocateSlot(ctx context.Context, name string) (shelf int, sl
 }
 
 func (s *Snippets) freeSlot(ctx context.Context, shelf int, slot int, name string) error {
-	release, err := s.tr.Cmds().CreateLock(ctx, s.gp.ConfigDir+lockFile, 10*time.Second)
+	lock := s.tr.Cmds().PersistentLock(s.gp.ConfigDir + lockFile)
+	ctx, err := transport.LockInBackground(ctx, lock, time.Second)
 	if err != nil {
 		return err
 	}
-	defer release(ctx)
 
 	shelfState, err := s.readShelfStateUnsafe(ctx, shelf)
 	if shelfState.Slots[slot] == "" {

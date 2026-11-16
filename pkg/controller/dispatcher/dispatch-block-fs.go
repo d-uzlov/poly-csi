@@ -213,7 +213,8 @@ func (df *DispatchBlockFs) InitHandles() error {
 }
 
 func (df *DispatchBlockFs) Create(ctx context.Context) error {
-	dbEntry, err := df.dbSrv.dbInstance.CreateEntry(ctx, df.rawName, df.uuid)
+	entryName := fmt.Sprintf("pvc-%s.json", df.rawName)
+	dbEntry, err := df.dbSrv.dbInstance.CreateEntry(ctx, entryName)
 	if err != nil {
 		return fmt.Errorf("create db entry: %w", err)
 	}
@@ -441,7 +442,7 @@ func (df *DispatchBlockFs) Destroy(ctx context.Context) error {
 		df.Block[k] = v
 	}
 
-	return df.dbEntry.DeleteEntry(ctx)
+	return df.dbEntry.Delete(ctx)
 }
 
 type SerializedDispatchBlockFs struct {
@@ -551,7 +552,8 @@ func (ds *SerializedDispatchBlockFs) parse(ctx context.Context, conf *Dispatcher
 		Block:       map[string]BlockInfo{},
 	}
 
-	dbEntry, err := result.dbSrv.dbInstance.CreateEntry(ctx, ds.RawName, ds.Uuid)
+	entryName := fmt.Sprintf("pvc-%s.json", ds.RawName)
+	dbEntry, err := result.dbSrv.dbInstance.CreateEntry(ctx, entryName)
 	if err != nil {
 		return result, fmt.Errorf("find db entry: %w", err)
 	}

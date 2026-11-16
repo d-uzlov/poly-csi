@@ -6,8 +6,6 @@ import (
 	"fmt"
 )
 
-const mainVolumeModule = "volume.json"
-
 type VolumeInfo struct {
 	VolumeType string          `json:"volumeType"`
 	Data       json.RawMessage `json:"data"`
@@ -18,11 +16,11 @@ func (w Wrapper) SetVolumeInfo(ctx context.Context, info VolumeInfo) error {
 	if err != nil {
 		return fmt.Errorf("json marshal: %w", err)
 	}
-	return w.entry.SetModule(ctx, mainVolumeModule, encoded)
+	return w.entry.SetData(ctx, encoded)
 }
 
 func (w Wrapper) GetVolumeInfo(ctx context.Context) (*VolumeInfo, error) {
-	content, err := w.entry.GetModule(ctx, mainVolumeModule)
+	content, err := w.entry.GetData(ctx)
 	if err != nil {
 		return nil, err
 	}

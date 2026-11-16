@@ -15,5 +15,5 @@ func New(entry voldb.Entry) Wrapper {
 }
 
 func (w Wrapper) Delete(ctx context.Context) error {
-	return w.entry.DeleteEntry(ctx)
+	return w.entry.Delete(ctx)
 }
