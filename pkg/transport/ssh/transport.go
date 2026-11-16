@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"golang.org/x/crypto/ssh"
@@ -45,6 +46,10 @@ func (s *wrapper) RunCommand(ctx context.Context, cmd []string, opts ...transpor
 
 	cmdString := shellescape.QuoteCommand(cmd)
 	logs.FromCtx(ctx).Command("ssh: running command", "cmd", cmdString, "ssh-target", s.sshLogId)
+
+	if options.LockFile != "" {
+		cmd = slices.Concat([]string{"flock", "-n", "-E", "200", options.LockFile}, cmd)
+	}
 
 	client := s.GetClient()
 	if client == nil {
@@ -165,6 +170,10 @@ func (s *wrapper) RunCommand(ctx context.Context, cmd []string, opts ...transpor
 	}
 	if exitErr != nil {
 		result.ExitCode = exitErr.ExitStatus()
+	}
+
+	if result.ExitCode == 200 {
+			return transport.RunResult{}, fmt.Errorf("failed to acquire lock")
 	}
 
 	return result, nil

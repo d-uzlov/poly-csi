@@ -58,11 +58,12 @@ type Commands interface {
 	Chown(ctx context.Context, path string, user string, group string, recursive bool) error
 	Chmod(ctx context.Context, path string, mode string, recursive bool) error
 
-	// Creates and/or capture a lock file in specified location.
-	// When it returns, lock file will contain lease info, which must be released via a provided callback.
-	// Lease must have a maximum lifetime specified. It serves as a safeguard against stuck or crashed programs.
-	// Successive CreateLock requests on the same file will fail or hang, until release is called, or original lease lifetime expires.
-	CreateLock(ctx context.Context, lockFile string, maxDuration time.Duration) (release func(ctx context.Context) error, err error)
+	PersistentLock(lockFile string) Lock
+}
+
+type Lock interface {
+	Renew(ctx context.Context, timeout time.Duration) error
+	Release(ctx context.Context) error
 }
 
 const (

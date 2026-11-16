@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"syscall"
 	"time"
 
@@ -84,6 +85,10 @@ func (s *localExecWrapper) RunCommand(ctx context.Context, cmd []string, opts ..
 
 	cmdString := shellescape.QuoteCommand(cmd)
 	logs.FromCtx(ctx).Command("local exec: running command", "cmd", cmdString)
+
+	if options.LockFile != "" {
+		cmd = slices.Concat([]string{"flock", "-n", "-E", "200", options.LockFile}, cmd)
+	}
 
 	ec := exec.CommandContext(ctx, cmd[0], cmd[1:]...)
 	for k, v := range options.Env {
@@ -197,6 +202,10 @@ func (s *localExecWrapper) RunCommand(ctx context.Context, cmd []string, opts ..
 	}
 	if exitErr != nil {
 		result.ExitCode = exitErr.ExitCode()
+	}
+
+	if result.ExitCode == 200 {
+			return transport.RunResult{}, fmt.Errorf("failed to acquire lock")
 	}
 
 	return result, nil

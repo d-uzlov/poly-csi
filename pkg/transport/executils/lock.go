@@ -2,119 +2,73 @@ package executils
 
 import (
 	"context"
+	_ "embed"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
-	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/transport"
 )
 
-func (ec *ExecCommands) CreateLock(ctx context.Context, lockFile string, maxDuration time.Duration) (func(ctx context.Context) error, error) {
+func (ec *ExecCommands) PersistentLock(lockFile string) transport.Lock {
 	lockId := uuid.NewString()
 
-	res, err := ec.tr.RunCommand(ctx, []string{
-		"flock",
-		lockFile,
-		"sh",
-		"-eu",
-		"/dev/stdin",
-		lockId,
-		lockFile,
-		fmt.Sprintf("%d", maxDuration/time.Nanosecond),
-	}, transport.WithStdinString(lockScript))
-	if err != nil {
-		return nil, fmt.Errorf("acquire lock: %w", err)
+	return &lock{
+		tr:       ec.tr,
+		lockFile: lockFile,
+		id:       lockId,
 	}
-	if res.ExitCode != 0 {
-		logs.FromCtx(ctx).Error("acquire lock failed", "stdout", string(res.Stdout), "stderr", string(res.Stderr), "exit-code", res.ExitCode)
-		return nil, fmt.Errorf("acquire lock: %w", transport.FormatRunError(res))
-	}
-	return func(ctx context.Context) error {
-		return ec.ReleaseLock(ctx, lockFile, lockId)
-	}, nil
 }
 
-func (ec *ExecCommands) ReleaseLock(ctx context.Context, lockFile string, lockId string) error {
-	res, err := ec.tr.RunCommand(ctx, []string{
-		"flock",
-		lockFile,
-		"sh",
-		"-eu",
-		"/dev/stdin",
-		lockId,
-		lockFile,
-	}, transport.WithStdinString(unlockScript))
-	if err != nil {
-		return fmt.Errorf("release lock: %w", err)
-	}
-	if res.ExitCode != 0 {
-		logs.FromCtx(ctx).Error("release lock failed", "stdout", string(res.Stdout), "stderr", string(res.Stderr), "exit-code", res.ExitCode)
-		return fmt.Errorf("release lock: %w", transport.FormatRunError(res))
-	}
-	return nil
+type lock struct {
+	tr       transport.Transport
+	lockFile string
+	id       string
 }
 
-var lockScript = `
-want_lock_id=$1
-file=$2
-timeout_nanoseconds=$3
+func (l *lock) Renew(ctx context.Context, timeout time.Duration) error {
+	timeoutCentiSeconds := timeout.Milliseconds() / 10
+	cmd := []string{"sh", "-eu", "/dev/stdin", l.id, l.lockFile, strconv.Itoa(int(timeoutCentiSeconds))}
+	res, err := l.tr.RunCommand(ctx, cmd, transport.WithLock(l.lockFile), transport.WithStdinBytes([]byte(lockScript)))
+	if err != nil {
+		return err
+	}
+	return formatScriptExitCode(res, l.lockFile)
+}
 
-now_timestamp=$(date +%s%N)
+func (l *lock) Release(ctx context.Context) error {
+	cmd := []string{"sh", "-eu", "/dev/stdin", l.id, l.lockFile}
+	res, err := l.tr.RunCommand(ctx, cmd, transport.WithLock(l.lockFile), transport.WithStdinBytes([]byte(unlockScript)))
+	if err != nil {
+		return err
+	}
+	return formatScriptExitCode(res, l.lockFile)
+}
 
-read -r header rest < "$file" || true
+func formatScriptExitCode(r transport.RunResult, file string) error {
+	switch r.ExitCode {
+	case 0:
+		return nil
+	case 10:
+		return fmt.Errorf("failed to read /proc/uptime")
+	case 20:
+		return fmt.Errorf("failed to parse lock file at '%s'", file)
+	case 21:
+		return fmt.Errorf("lock is owned by different id and is not expired: '%s'", file)
+	case 22:
+		return fmt.Errorf("lock is owned by different id: '%s'", file)
+	case 30:
+		return fmt.Errorf("file header mismatch")
+	case 31:
+		return fmt.Errorf("unsupported lock version at '%s'", file)
+	default:
+		return transport.FormatRunError(r)
+	}
+}
 
-if [ "$header" = "" ]; then
-	header=poly_csi_lock_version_1
-elif [ "$header" = "poly_csi_lock_version_1" ]; then
-	read -r header lock_id start_timestamp end_timestamp < "$file" || exit 20
-	if [ "$lock_id" = "" -o "$start_timestamp" = "" -o "$end_timestamp" = "" ]; then
-		echo "could not parse lock file as values: header='$header' lock_id='$lock_id' start_timestamp='$start_timestamp' end_timestamp='$end_timestamp'"
-		exit 11
-	fi
-	if [ ! "$lock_id" = "$want_lock_id" ]; then
-		if [ "$now_timestamp" -lt "$end_timestamp" ]; then
-			echo "existing lock id is different: lock_id='$lock_id' != want_lock_id='$want_lock_id'"
-			exit 12
-		fi
-		echo "existing lock has expired"
-	else
-		echo "lock has the same id, will renew it"
-	fi
-else
-	echo "could not parse lock header"
-	exit 10
-fi
+//go:embed lock_renew.sh
+var lockScript []byte
 
-start_timestamp=$now_timestamp
-end_timestamp=$((start_timestamp + timeout_nanoseconds))
-echo "creating new lock file"
-echo "poly_csi_lock_version_1 $want_lock_id $start_timestamp $end_timestamp" > "$file"
-`
-
-var unlockScript = `
-want_lock_id=$1
-file=$2
-
-read -r header rest < "$file" || true
-
-if [ "$header" = "" ]; then
-	echo "expected locked state but file is not locked"
-	exit 30
-elif [ "$header" = "poly_csi_lock_version_1" ]; then
-	read -r header lock_id start_timestamp end_timestamp < "$file" || exit 20
-	if [ "$lock_id" = "" -o "$start_timestamp" = "" -o "$end_timestamp" = "" ]; then
-		echo "could not parse lock file as values: header='$header' lock_id='$lock_id' start_timestamp='$start_timestamp' end_timestamp='$end_timestamp'"
-		exit 11
-	fi
-	if [ ! "$lock_id" = "$want_lock_id" ]; then
-		echo "file is locked with different lock id: lock_id='$lock_id'"
-		exit 31
-	fi
-else
-	echo "could not parse lock header"
-	exit 10
-fi
-
-echo > "$file"
-`
+//go:embed lock_release.sh
+var unlockScript []byte

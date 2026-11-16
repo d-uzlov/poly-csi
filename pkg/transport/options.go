@@ -28,6 +28,9 @@ type ExecParams struct {
 	ExitTimeout time.Duration
 
 	Env map[string]string
+
+	// require the command to lock specified file
+	LockFile string
 }
 
 type ExecOption func(o *ExecParams)
@@ -102,5 +105,12 @@ func WithEnv(key string, value string) ExecOption {
 func WithStreamingStdoutLines(callback func(string)) ExecOption {
 	return func(o *ExecParams) {
 		o.StreamingStdoutLines = callback
+	}
+}
+
+// see [ExecParams.LockFile]
+func WithLock(path string) ExecOption {
+	return func(o *ExecParams) {
+		o.LockFile = path
 	}
 }

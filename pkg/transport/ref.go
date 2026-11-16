@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"meoe.io/poly-csi/pkg/logs"
 )
 
 // CheckedRunStdout is same as CheckedRun, but it also returns command stdout on success
@@ -90,4 +92,59 @@ func RetryUntil(period time.Duration, endTime time.Time, action func() error) er
 	// if we are here, it means action returned error previously and we reached timeout
 	// let's run it one last time
 	return action()
+}
+
+func LockInBackground(ctx context.Context, l Lock, renewInterval time.Duration) (context.Context, error) {
+	newCtx, cancel := context.WithCancel(ctx)
+
+	if renewInterval == 0 {
+		renewInterval = time.Second
+	}
+	err := l.Renew(ctx, renewInterval*3)
+	if err != nil {
+		// cancel unused context to make linter happy
+		cancel()
+		return nil, err
+	}
+
+	go func() {
+		defer cancel()
+		defer l.Release(context.Background())
+		for ctx.Err() == nil {
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.Tick(renewInterval):
+			}
+
+			err := l.Renew(ctx, renewInterval*3)
+			if err == nil {
+				continue
+			}
+
+			logs.FromCtx(ctx).Error("failed to renew lock", "error", err)
+			
+			// try to recover the lock at quicker intervals, up to 3/5 of second renewal interval
+			recoverySuccess := false
+			for range 3 {
+				select {
+				case <-ctx.Done():
+					return
+				case <-time.Tick(renewInterval / 5):
+				}
+
+				err = l.Renew(ctx, renewInterval*3)
+				if err == nil {
+					recoverySuccess = true
+					break
+				}
+				logs.FromCtx(ctx).Error("failed to renew lock", "error", err)
+			}
+			if !recoverySuccess {
+				return
+			}
+		}
+	}()
+
+	return newCtx, nil
 }

@@ -11,7 +11,6 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
-	"time"
 
 	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/transport"
@@ -586,12 +585,9 @@ func (s *nativeCommands) mkFifoSync(ctx context.Context, path string) (alreadyEx
 	return false, nil
 }
 
-func (s *nativeCommands) CreateLock(ctx context.Context, lockFile string, maxDuration time.Duration) (func(ctx context.Context) error, error) {
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
+func (s *nativeCommands) PersistentLock(lockFile string) transport.Lock {
 	// TODO add optimized implementation
-	return executils.New(s.tr, false).CreateLock(ctx, lockFile, maxDuration)
+	return executils.New(s.tr, false).PersistentLock(lockFile)
 }
 
 func (s *nativeCommands) Chown(ctx context.Context, path string, user_ string, group string, recursive bool) error {
