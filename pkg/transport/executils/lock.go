@@ -52,8 +52,10 @@ func formatScriptExitCode(r transport.RunResult, file string) error {
 		return nil
 	case 10:
 		return fmt.Errorf("failed to read /proc/uptime")
-	case 20:
-		return fmt.Errorf("failed to parse lock file at '%s'", file)
+	case 11:
+		return fmt.Errorf("failed to read lock file at '%s'", file)
+	case 19:
+		return fmt.Errorf("failed to write lock file at '%s'", file)
 	case 21:
 		return fmt.Errorf("lock is owned by different id and is not expired: '%s'", file)
 	case 22:
