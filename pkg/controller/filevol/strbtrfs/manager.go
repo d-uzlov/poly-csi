@@ -38,7 +38,7 @@ func (m *manager) GetAvailableCapacity(ctx context.Context, parser *serialmaps.P
 		return 0, fmt.Errorf("parse params: %w", err)
 	}
 
-	fsInfo, err := m.tr.Cmds().Df(ctx, p.ParentPath)
+	fsInfo, err := m.tr.Cmds().StatFs(ctx, p.ParentPath)
 	if err != nil {
 		return 0, fmt.Errorf("get filesystem info: %w", err)
 	}

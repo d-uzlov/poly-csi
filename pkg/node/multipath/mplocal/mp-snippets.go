@@ -59,7 +59,7 @@ func (s *snippets) removeDevices(ctx context.Context, wwid string) error {
 	if err != nil {
 		return fmt.Errorf("list multipath devices: %w", err)
 	}
-	for v := range strings.Lines(stdout) {
+	for v := range strings.Lines(string(stdout)) {
 		device, devWwid, ok := strings.Cut(v, "/")
 		if !ok {
 			logs.FromCtx(ctx).Warn("invalid multipath show paths line format: %s", v)
@@ -83,7 +83,7 @@ func (s *snippets) findWwid(ctx context.Context, devices []string) (string, erro
 	if err != nil {
 		return "", fmt.Errorf("list multipath devices: %w", err)
 	}
-	for v := range strings.Lines(stdout) {
+	for v := range strings.Lines(string(stdout)) {
 		device, wwid, ok := strings.Cut(strings.TrimSpace(v), "/")
 		if !ok {
 			logs.FromCtx(ctx).Warn("show paths: invalid line format: %s", v)

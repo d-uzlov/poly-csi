@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"meoe.io/poly-csi/pkg/transport"
 )
 
 type Host struct {
@@ -201,7 +203,7 @@ func (s Snippets) ConfigureHost(c Host) error {
 func (s Snippets) AllowHost(subsysNqn string, hostNqn string) error {
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/hosts/%s", hostNqn)
 	link := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s/allowed_hosts/%s", subsysNqn, hostNqn)
-	err := s.tr.SudoCmds().EnsureSymlink(s.ctx, link, path)
+	err := transport.EnsureSymlink(s.ctx, s.tr, link, path)
 	if err != nil {
 		return err
 	}

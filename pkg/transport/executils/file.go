@@ -125,12 +125,42 @@ func (f *file) Remove(ctx context.Context) error {
 	return nil
 }
 
+// readLink reads a path in filesystem, following symlinks.
+// Returns same filename if last part does not exist.
+// Returns empty value if parent paths don't exist.
+func (f *file) readLink(ctx context.Context) (string, error) {
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+
+	// -f means follow symlinks and print same filename for non-existent files
+	// -n no newline
+	// can't use proper --canonicalize and --no-newline because we need to support busybox version of readlink
+	cmd := []string{"readlink", "-f", "-n", f.path}
+	runResult, err := f.tr.RunCommand(ctx, cmd, transport.WithSudo(f.sudo))
+	if err != nil {
+		return "", err
+	}
+	if runResult.ExitCode != 0 {
+		if runResult.ExitCode == 1 && len(runResult.Stdout) == 0 && len(runResult.Stderr) == 0 {
+			// it's arguable if we should return nil value or an error here
+			// TODO change interface?
+			return "", nil
+		}
+		return "", transport.FormatRunError(runResult)
+	}
+	if len(runResult.Stdout) == 0 {
+		return "", fmt.Errorf("readlink gave empty result")
+	}
+	return string(runResult.Stdout), nil
+}
+
 func (f *file) Stat(ctx context.Context) (transport.StatResult, error) {
 	if ctx.Err() != nil {
 		return transport.StatResult{}, ctx.Err()
 	}
 
-	realPath, err := f.ec.ReadLink(ctx, f.path)
+	realPath, err := f.readLink(ctx)
 	if err != nil {
 		return transport.StatResult{}, fmt.Errorf("readlink: %w", err)
 	}
@@ -142,13 +172,15 @@ func (f *file) Stat(ctx context.Context) (transport.StatResult, error) {
 			ParentExists: false,
 		}, nil
 	}
-
-	// -c FMT  Use the specified format
-	// can't use proper --printf because we need to support busybox version of stat
+	
 	// %F : file type
 	// %u : numeric user id
 	// %g : numeric group id
-	cmd := []string{"stat", realPath, "-c", "%F\n%u\n%g"}
+	format := strings.Join([]string{"%F", "%u", "%g"}, "\n")
+
+	// -c FMT  Use the specified format
+	// can't use proper --printf because we need to support busybox version of stat
+	cmd := []string{"stat", realPath, "-c", format}
 	runResult, err := f.tr.RunCommand(ctx, cmd, transport.WithSudo(f.sudo))
 	if err != nil {
 		return transport.StatResult{}, fmt.Errorf("stat: %w", err)
@@ -199,6 +231,8 @@ func (f *file) Stat(ctx context.Context) (transport.StatResult, error) {
 		result.Type = transport.FtFile
 	case "fifo":
 		result.Type = transport.FtFifo
+	default:
+		return transport.StatResult{}, fmt.Errorf("unknown file type: '%s'", fileType)
 	}
 	return result, nil
 }

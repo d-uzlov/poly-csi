@@ -34,29 +34,35 @@ type RunResult struct {
 }
 
 type Commands interface {
-	// ReadLink reads a path in filesystem, following symlinks.
-	// Returns same filename if last part does not exist.
-	// Returns empty value if parent paths don't exist.
-	ReadLink(ctx context.Context, path string) (string, error)
-	// Stat probes info about ReadLink(path)
-	Df(ctx context.Context, path string) (*FsSizeInfo, error)
-	EnsureSymlink(ctx context.Context, link string, target string) error
-	MkFifo(ctx context.Context, path string) (alreadyExists bool, err error)
+	StatFs(ctx context.Context, path string) (*FsSizeInfo, error)
+	MakeSymlink(ctx context.Context, link string, target string) error
+	MkFifo(ctx context.Context, path string) error
 
+	// File gives interface for file operations.
+	// File does not need to be a regular file, can be special or directory.
 	File(path string) File
+	// Dir gives interface for directory-specific operations.
 	Dir(path string) Dir
+	// PersistentLock gives interface for filesystem-based lock that can survive connection issues or program restart.
 	PersistentLock(lockFile string) Lock
 }
 
 type Lock interface {
+	// Renew tries to capture lock for `timeout` duration starting from `now()`.
+	// If lock is already captured by other owner, but lock timeout has expired, renew will succeed.
+	// Caller must ensure that renew is called repeatedly with period smaller than timeout,
+	// and assume that lock is forcefully released if unable to renew until timeout.
 	Renew(ctx context.Context, timeout time.Duration) error
 	Release(ctx context.Context) error
 }
 
 type File interface {
 	ReadBytes(ctx context.Context) ([]byte, error)
+	// ReadString reads file contents, converts it into string and trims white spaces from beginning and end
 	ReadString(ctx context.Context) (string, error)
+	// WriteDirect is the standard write into a file
 	WriteDirect(ctx context.Context, data []byte) error
+	// WriteSafe creates a temporary file, writes it and then replaces the original file
 	WriteSafe(ctx context.Context, data []byte) error
 	Move(ctx context.Context, dest string) error
 	Remove(ctx context.Context) error
@@ -74,8 +80,6 @@ type Dir interface {
 	RemoveRecursive(ctx context.Context) error
 	// Delete directory, fail if directory is not empty
 	RemoveSafe(ctx context.Context) error
-
-	// Stat(ctx context.Context, path string) (StatResult, error)
 
 	Chown(ctx context.Context, user string, group string) error
 	Chmod(ctx context.Context, mode string) error

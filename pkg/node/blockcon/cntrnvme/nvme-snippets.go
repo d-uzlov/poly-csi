@@ -268,9 +268,9 @@ func (snip *NvmeSnippets) ListSubsys(ctx context.Context) ([]nvmeInfo, error) {
 	var result struct {
 		Devices []nvmeInfo `yaml:"Devices"`
 	}
-	err = json.Unmarshal([]byte(stdout), &result)
+	err = json.Unmarshal(stdout, &result)
 	if err != nil {
-		logs.FromCtx(ctx).Error("failed to parse 'nvme list' output as json", "raw", stdout)
+		logs.FromCtx(ctx).Error("failed to parse 'nvme list' output as json", "raw", string(stdout))
 		return nil, fmt.Errorf("parse 'nvme list' output as json (see logs for full stdout reference): %w", err)
 	}
 	return result.Devices, nil
@@ -312,5 +312,5 @@ func (snip *NvmeSnippets) IdNs(ctx context.Context, devicePath string) (string, 
 	if err != nil {
 		return "", err
 	}
-	return stdout, nil
+	return string(stdout), nil
 }

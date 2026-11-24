@@ -9,18 +9,6 @@ import (
 	"meoe.io/poly-csi/pkg/logs"
 )
 
-// CheckedRunStdout is same as CheckedRun, but it also returns command stdout on success
-func CheckedRunStdout(ctx context.Context, tr Transport, cmd []string, opts ...ExecOption) (stdout string, err error) {
-	runResult, err := tr.RunCommand(ctx, cmd, opts...)
-	if err != nil {
-		return "", err
-	}
-	if runResult.ExitCode != 0 {
-		return "", FormatRunError(runResult)
-	}
-	return string(runResult.Stdout), nil
-}
-
 // CheckedRun runs a commands, expecting zero exit code
 // If command has exited with a different exit code, it returns an error.
 func CheckedRun(ctx context.Context, tr Transport, cmd []string, opts ...ExecOption) error {
@@ -28,10 +16,24 @@ func CheckedRun(ctx context.Context, tr Transport, cmd []string, opts ...ExecOpt
 	if err != nil {
 		return err
 	}
-	if runResult.ExitCode != 0 {
-		return FormatRunError(runResult)
+	if runResult.ExitCode == 0 {
+		return nil
 	}
-	return nil
+
+	return FormatRunError(runResult)
+}
+
+// CheckedRunStdout is same as CheckedRun, but it also returns command stdout on success
+func CheckedRunStdout(ctx context.Context, tr Transport, cmd []string, opts ...ExecOption) (stdout []byte, err error) {
+	runResult, err := tr.RunCommand(ctx, cmd, opts...)
+	if err != nil {
+		return nil, err
+	}
+	if runResult.ExitCode == 0 {
+		return runResult.Stdout, nil
+	}
+
+	return nil, FormatRunError(runResult)
 }
 
 // RelaxedRun is same as CheckedRun, but it allows non-zero exit code in case command stderr contains specified substring
@@ -40,14 +42,15 @@ func RelaxedRun(ctx context.Context, tr Transport, cmd []string, allowStderr str
 	if err != nil {
 		return false, err
 	}
-	if runResult.ExitCode != 0 {
-		stderr := string(runResult.Stderr)
-		if strings.Contains(stderr, allowStderr) {
-			return true, nil
-		}
-		return false, FormatRunError(runResult)
+	if runResult.ExitCode == 0 {
+		return false, nil
 	}
-	return false, nil
+
+	stderr := string(runResult.Stderr)
+	if strings.Contains(stderr, allowStderr) {
+		return true, nil
+	}
+	return false, FormatRunError(runResult)
 }
 
 // FormatRunError creates a human-readable error from CommandResult
@@ -123,7 +126,7 @@ func LockInBackground(ctx context.Context, l Lock, renewInterval time.Duration) 
 			}
 
 			logs.FromCtx(ctx).Error("failed to renew lock", "error", err)
-			
+
 			// try to recover the lock at quicker intervals, up to 3/5 of second renewal interval
 			recoverySuccess := false
 			for range 3 {
@@ -147,4 +150,27 @@ func LockInBackground(ctx context.Context, l Lock, renewInterval time.Duration) 
 	}()
 
 	return newCtx, nil
+}
+
+func EnsureSymlink(ctx context.Context, tr Transport, link string, target string) error {
+	if link == target {
+		return nil
+	}
+
+	sr, err := tr.Cmds().File(link).Stat(ctx)
+	if err != nil {
+		return fmt.Errorf("check existing link at '%s': %w", link, err)
+	}
+	if sr.FileExists {
+		if sr.Path == link {
+			return fmt.Errorf("path '%s' already contains non-link", link)
+		}
+		if sr.Path != target {
+			return fmt.Errorf("existing link '%s' points to '%s'", link, sr.Path)
+		}
+		// link already points to required path
+		return nil
+	}
+	// link does not exist, need to create it
+	return tr.Cmds().MakeSymlink(ctx, link, target)
 }

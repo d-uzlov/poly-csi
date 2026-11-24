@@ -41,7 +41,7 @@ func (s nfsSnippets) configureNfsShare(ctx context.Context, path string) error {
 		return fmt.Errorf("sharing.nfs.create: %w", err)
 	}
 	var share tnNfsInfo
-	err = json.Unmarshal([]byte(stdout), &share)
+	err = json.Unmarshal(stdout, &share)
 	if err != nil {
 		return err
 	}
@@ -57,7 +57,7 @@ func (s nfsSnippets) listNfsSharesForPath(ctx context.Context, path string) ([]t
 	}
 
 	var shareList []tnNfsInfo
-	err = json.Unmarshal([]byte(stdout), &shareList)
+	err = json.Unmarshal(stdout, &shareList)
 	if err != nil {
 		return nil, err
 	}

@@ -104,11 +104,11 @@ func (n *Node) NodeStageVolume(ctx context.Context, req *csi.NodeStageVolumeRequ
 			cgroupPreset, ok := conf.BlockCgroupPresets[v.CgroupPreset]
 			if ok {
 				logs.FromCtx(ctx).MicroOp("configuring cgroup io.max for volume", "limits", cgroupPreset)
-				blockPath, err := tr.Cmds().ReadLink(ctx, mainDevice)
+				sr, err := tr.Cmds().File(mainDevice).Stat(ctx)
 				if err != nil {
-					return nil, fmt.Errorf("readLink(%s): %w", mainDevice, err)
+					return nil, fmt.Errorf("stat(%s): %w", mainDevice, err)
 				}
-				bsnip := blockdevice.NewSnippets(tr, filepath.Base(blockPath))
+				bsnip := blockdevice.NewSnippets(tr, filepath.Base(sr.Path))
 				// TODO this also affects csi-driver itself
 				err = bsnip.SetCgroupsIoLimit(ctx, n.conf.PodCgroupRoot, cgroupPreset)
 				if err != nil {

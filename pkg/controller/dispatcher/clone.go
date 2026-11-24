@@ -16,7 +16,7 @@ type receiveFuncType func(ctx context.Context, sourceFile string, timeout time.D
 func createClonePipes(ctx context.Context, id string, sourceSrv *parsedServer, targetSrv *parsedServer, timeout time.Duration) (send string, receive string, release func(), err error) {
 	if sourceSrv.Conf.StableId == targetSrv.Conf.StableId {
 		fifo := fmt.Sprintf("/tmp/clone-local-%s", id)
-		_, err = sourceSrv.trInstance.Cmds().MkFifo(ctx, fifo)
+		err = sourceSrv.trInstance.Cmds().MkFifo(ctx, fifo)
 		if err != nil {
 			return "", "", nil, fmt.Errorf("create pipe '%s': %w", fifo, err)
 		}
@@ -37,11 +37,11 @@ func createClonePipes(ctx context.Context, id string, sourceSrv *parsedServer, t
 		deletePipes()
 	}()
 
-	_, err = sourceSrv.trInstance.Cmds().MkFifo(ctx, send)
+	err = sourceSrv.trInstance.Cmds().MkFifo(ctx, send)
 	if err != nil {
 		return "", "", nil, fmt.Errorf("create send pipe '%s': %w", send, err)
 	}
-	_, err = targetSrv.trInstance.Cmds().MkFifo(ctx, receive)
+	err = targetSrv.trInstance.Cmds().MkFifo(ctx, receive)
 	if err != nil {
 		return "", "", nil, fmt.Errorf("create receive pipe '%s': %w", receive, err)
 	}

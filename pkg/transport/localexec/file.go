@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -191,6 +192,78 @@ func (f *file) Stat(ctx context.Context) (result transport.StatResult, err error
 	}
 }
 
+func (f *file) readLinkSync(ctx context.Context, path string) (result string, err error) {
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+
+	parent := filepath.Dir(abs)
+	filename := filepath.Base(abs)
+
+	resolvedDir, err := filepath.EvalSymlinks(parent)
+	if err != nil {
+		return "", fmt.Errorf("filepath.EvalSymlinks: %w", err)
+	}
+
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+
+	info, err := os.Stat(resolvedDir)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return "", nil
+		}
+		return "", fmt.Errorf("os.Stat(parentDir): %w", err)
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("parent is not a directory: %s", resolvedDir)
+	}
+
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+
+	// os.Readlink does not like it when file is not a symlink, need to check it first
+	file := filepath.Join(resolvedDir, filename)
+	info, err = os.Lstat(file)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return file, nil
+		}
+		return "", fmt.Errorf("os.Stat(file): %w", err)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		return file, nil
+	}
+
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+
+	resolvedLink, err := os.Readlink(file)
+	if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return file, nil
+		}
+		return "", fmt.Errorf("os.Readlink: %w", err)
+	}
+	if filepath.IsAbs(resolvedLink) {
+		return resolvedLink, nil
+	}
+
+	resolvedAbs, err := filepath.Abs(filepath.Join(resolvedDir, resolvedLink))
+	if err != nil {
+		return "", err
+	}
+	return resolvedAbs, nil
+}
+
 func (f *file) statSync(ctx context.Context) (result transport.StatResult, err error) {
 	if ctx.Err() != nil {
 		return transport.StatResult{}, ctx.Err()
@@ -201,7 +274,7 @@ func (f *file) statSync(ctx context.Context) (result transport.StatResult, err e
 		logs.FromCtx(ctx).Result("local exec: running command (optimized)", "cmd", fmt.Sprintf("stat %s", f.path), "result", result, "error", err)
 	}()
 
-	realPath, err := f.s.ReadLink(ctx, f.path)
+	realPath, err := f.readLinkSync(ctx, f.path)
 	if err != nil {
 		return transport.StatResult{}, fmt.Errorf("ReadLink: %w", err)
 	}

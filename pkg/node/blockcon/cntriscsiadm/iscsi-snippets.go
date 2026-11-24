@@ -88,7 +88,7 @@ func (s iscsiSnippets) listSessions(ctx context.Context) ([]iscsiSession, error)
 		return nil, fmt.Errorf("iscsiadm list sessions: %w", err)
 	}
 	var result []iscsiSession
-	for line := range strings.Lines(stdout) {
+	for line := range strings.Lines(string(stdout)) {
 		f := strings.Fields(line)
 		if len(f) < 4 {
 			return nil, fmt.Errorf("parse session '%s': invalid format: expected 4 fields", line)

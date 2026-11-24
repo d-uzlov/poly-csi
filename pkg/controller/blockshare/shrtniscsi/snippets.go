@@ -94,7 +94,7 @@ func (s snippets) getIscsiExtents(ctx context.Context, zvol string) ([]tnExtentI
 	}
 
 	var result []tnExtentInfo
-	err = json.Unmarshal([]byte(stdout), &result)
+	err = json.Unmarshal(stdout, &result)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (s snippets) getIscsiTarget(ctx context.Context, name string) (*tnTargetInf
 	}
 
 	var shareList []tnTargetInfo
-	err = json.Unmarshal([]byte(stdout), &shareList)
+	err = json.Unmarshal(stdout, &shareList)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +153,7 @@ func (s snippets) getIscsiInitiatorGroups(ctx context.Context, iqn string) ([]tn
 	}
 
 	var result []tnInitiatorGroupInfo
-	err = json.Unmarshal([]byte(stdout), &result)
+	err = json.Unmarshal(stdout, &result)
 	if err != nil {
 		return nil, err
 	}

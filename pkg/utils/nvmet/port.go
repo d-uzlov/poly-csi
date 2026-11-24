@@ -3,6 +3,8 @@ package nvmet
 import (
 	"fmt"
 	"strconv"
+
+	"meoe.io/poly-csi/pkg/transport"
 )
 
 type Port struct {
@@ -125,7 +127,7 @@ func (s Snippets) ListPortAttachments(portName string) ([]string, error) {
 func (s Snippets) AttachSubsysToPort(subsysNqn string, portName string) error {
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s", subsysNqn)
 	link := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s/subsystems/%s", portName, subsysNqn)
-	err := s.tr.SudoCmds().EnsureSymlink(s.ctx, link, path)
+	err := transport.EnsureSymlink(s.ctx, s.tr, link, path)
 	if err != nil {
 		return err
 	}
