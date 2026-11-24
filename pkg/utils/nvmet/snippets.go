@@ -28,7 +28,7 @@ func (s Snippets) WriteAttribute(parentPath string, attribute string, value stri
 		return nil
 	}
 	attrPath := fmt.Sprintf("%s/%s", parentPath, attribute)
-	err := s.tr.SudoCmds().Write(s.ctx, attrPath, []byte(value))
+	err := s.tr.SudoCmds().File(attrPath).WriteDirect(s.ctx, []byte(value))
 	if err != nil {
 		return fmt.Errorf("write '%s' to %s: %w", value, attrPath, err)
 	}

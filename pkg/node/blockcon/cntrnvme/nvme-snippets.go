@@ -110,9 +110,9 @@ func (snip *NvmeSnippets) Connect(ctx context.Context, address string, params Co
 		}()
 	}
 
-	idFile := fmt.Sprintf("/tmp/nvme_connect@%s@%s", params.TargetNqn, address)
-	// TODO defer context
-	defer snip.tr.Cmds().RmFile(ctx, idFile)
+	// idFile := fmt.Sprintf("/tmp/nvme_connect@%s@%s", params.TargetNqn, address)
+	// // TODO defer context
+	// defer snip.tr.Cmds().File(idFile).Remove(ctx)
 
 	// TODO add "--idempotent" when nvme-cli 3.0 is available
 	cmd := append(snip.cmd,

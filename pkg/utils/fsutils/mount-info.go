@@ -18,7 +18,7 @@ type MountInfo struct {
 }
 
 func (s *FsSnippets) FindMount(ctx context.Context, mountedPath string) (*MountInfo, error) {
-	sr, err := s.tr.Cmds().Stat(ctx, mountedPath)
+	sr, err := s.tr.Cmds().File(mountedPath).Stat(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("check mount path: %w", err)
 	}
@@ -26,12 +26,12 @@ func (s *FsSnippets) FindMount(ctx context.Context, mountedPath string) (*MountI
 		return nil, nil
 	}
 	const mountinfoPath = "/proc/self/mountinfo"
-	mountinfoContent, err := s.tr.Cmds().Read(ctx, mountinfoPath, false)
+	mountinfoContent, err := s.tr.Cmds().File(mountinfoPath).ReadString(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", mountinfoPath, err)
 	}
 
-	mis, err := parseMountinfoFile(string(mountinfoContent), sr.Path)
+	mis, err := parseMountinfoFile(mountinfoContent, sr.Path)
 	if err != nil {
 		return nil, err
 	}

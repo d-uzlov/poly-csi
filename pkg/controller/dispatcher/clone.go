@@ -20,15 +20,15 @@ func createClonePipes(ctx context.Context, id string, sourceSrv *parsedServer, t
 		if err != nil {
 			return "", "", nil, fmt.Errorf("create pipe '%s': %w", fifo, err)
 		}
-		return fifo, fifo, func() { sourceSrv.trInstance.Cmds().RmFile(ctx, fifo) }, nil
+		return fifo, fifo, func() { sourceSrv.trInstance.Cmds().File(fifo).Remove(ctx) }, nil
 	}
 
 	send = fmt.Sprintf("/tmp/clone-send-%s", id)
 	receive = fmt.Sprintf("/tmp/clone-receive-%s", id)
 	success := false
 	deletePipes := func() {
-		_ = sourceSrv.trInstance.Cmds().RmFile(ctx, send)
-		_ = targetSrv.trInstance.Cmds().RmFile(ctx, receive)
+		_ = sourceSrv.trInstance.Cmds().File(send).Remove(ctx)
+		_ = targetSrv.trInstance.Cmds().File(receive).Remove(ctx)
 	}
 	defer func() {
 		if success {

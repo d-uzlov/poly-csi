@@ -34,36 +34,51 @@ type RunResult struct {
 }
 
 type Commands interface {
-	Read(ctx context.Context, path string, trim bool) ([]byte, error)
-	Write(ctx context.Context, path string, data []byte) error
-	// List file names in a directory
-	Ls(ctx context.Context, path string) ([]string, error)
-	// Create directory. Idempotent, returns nil is directory already exists
-	Mkdir(ctx context.Context, path string, parents bool) error
-	Move(ctx context.Context, source string, dest string) error
-	RmDirRecursive(ctx context.Context, path string) error
-	// Delete directory. Can fail on files
-	RmDir(ctx context.Context, path string) error
-	// Delete file. Can fail on directories
-	RmFile(ctx context.Context, path string) error
 	// ReadLink reads a path in filesystem, following symlinks.
 	// Returns same filename if last part does not exist.
 	// Returns empty value if parent paths don't exist.
 	ReadLink(ctx context.Context, path string) (string, error)
 	// Stat probes info about ReadLink(path)
-	Stat(ctx context.Context, path string) (StatResult, error)
 	Df(ctx context.Context, path string) (*FsSizeInfo, error)
 	EnsureSymlink(ctx context.Context, link string, target string) error
 	MkFifo(ctx context.Context, path string) (alreadyExists bool, err error)
-	Chown(ctx context.Context, path string, user string, group string, recursive bool) error
-	Chmod(ctx context.Context, path string, mode string, recursive bool) error
 
+	File(path string) File
+	Dir(path string) Dir
 	PersistentLock(lockFile string) Lock
 }
 
 type Lock interface {
 	Renew(ctx context.Context, timeout time.Duration) error
 	Release(ctx context.Context) error
+}
+
+type File interface {
+	ReadBytes(ctx context.Context) ([]byte, error)
+	ReadString(ctx context.Context) (string, error)
+	WriteDirect(ctx context.Context, data []byte) error
+	WriteSafe(ctx context.Context, data []byte) error
+	Move(ctx context.Context, dest string) error
+	Remove(ctx context.Context) error
+
+	Stat(ctx context.Context) (StatResult, error)
+	Chown(ctx context.Context, user string, group string) error
+	Chmod(ctx context.Context, mode string) error
+}
+
+type Dir interface {
+	ListFiles(ctx context.Context) ([]string, error)
+	// Create directory. Idempotent, returns nil is directory already exists
+	Create(ctx context.Context, parents bool) error
+	// Delete directory with contents
+	RemoveRecursive(ctx context.Context) error
+	// Delete directory, fail if directory is not empty
+	RemoveSafe(ctx context.Context) error
+
+	// Stat(ctx context.Context, path string) (StatResult, error)
+
+	Chown(ctx context.Context, user string, group string) error
+	Chmod(ctx context.Context, mode string) error
 }
 
 const (

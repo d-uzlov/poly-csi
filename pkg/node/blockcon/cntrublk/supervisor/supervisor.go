@@ -84,12 +84,12 @@ func (s *UblkSupervisor) StartupRestore() error {
 	ctx := s.ctx
 
 	// TODO write this file before exit
-	next, err := s.tr.Cmds().Read(ctx, s.configDir+"/"+persistentNextFile, true)
+	next, err := s.tr.Cmds().File(s.configDir + "/" + persistentNextFile).ReadString(ctx)
 	if err != nil {
 		return fmt.Errorf("read persistent next file: %w", err)
 	}
-	if next != nil {
-		nextId, err := strconv.Atoi(string(next))
+	if next != "" {
+		nextId, err := strconv.Atoi(next)
 		if err != nil {
 			return fmt.Errorf("parse persistent next: %w", err)
 		}
@@ -116,7 +116,7 @@ func (s *UblkSupervisor) StartupRestore() error {
 		devicesById[devId] = v
 	}
 
-	files, err := s.tr.Cmds().Ls(ctx, s.configDir)
+	files, err := s.tr.Cmds().Dir(s.configDir).ListFiles(ctx)
 	if err != nil {
 		return fmt.Errorf("list config dir: %w", err)
 	}
@@ -128,7 +128,7 @@ func (s *UblkSupervisor) StartupRestore() error {
 		if err != nil {
 			return fmt.Errorf("parse config at '%s': %w", f, err)
 		}
-		data, err := s.tr.Cmds().Read(ctx, s.configDir+"/"+f, false)
+		data, err := s.tr.Cmds().File(s.configDir + "/" + f).ReadBytes(ctx)
 		if err != nil {
 			return fmt.Errorf("failed to read file: '%s': %w", f, err)
 		}
@@ -163,15 +163,15 @@ func (s *UblkSupervisor) saveConfig(svc *Service) error {
 	if err != nil {
 		return err
 	}
-	return s.tr.Cmds().Write(s.ctx, s.makeConfigPath(svc.Uuid), data)
+	return s.tr.Cmds().File(s.makeConfigPath(svc.Uuid)).WriteSafe(s.ctx, data)
 }
 
 func (s *UblkSupervisor) deleteConfig(devId int, uuid string) error {
-	err := s.tr.Cmds().RmFile(s.ctx, s.makeConfigPath(uuid))
+	err := s.tr.Cmds().File(s.makeConfigPath(uuid)).Remove(s.ctx)
 	if err != nil {
 		return err
 	}
-	return s.tr.Cmds().RmFile(s.ctx, fmt.Sprintf("%s/%d.pid", s.configDir, devId))
+	return s.tr.Cmds().File(fmt.Sprintf("%s/%d.pid", s.configDir, devId)).Remove(s.ctx)
 }
 
 func (s *UblkSupervisor) Launch(ctx context.Context, uuid string, cp ublk.CreateParams, ep ublk.ExtraParams) (result ublk.DeviceInfo, err error) {

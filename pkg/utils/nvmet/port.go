@@ -35,12 +35,14 @@ func (c Port) Validate() error {
 
 func (s Snippets) ListPorts() ([]string, error) {
 	path := "/sys/kernel/config/nvmet/ports/"
-	return s.tr.Cmds().Ls(s.ctx, path)
+	return s.tr.Cmds().Dir(path).ListFiles(s.ctx)
 }
 
 func (s Snippets) ReadPort(portName string) (*Port, error) {
+	cmds := s.tr.Cmds()
+
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s", portName)
-	stat, err := s.tr.Cmds().Stat(s.ctx, path)
+	stat, err := s.tr.Cmds().File(path).Stat(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("stat '%s': %w", path, err)
 	}
@@ -53,22 +55,22 @@ func (s Snippets) ReadPort(portName string) (*Port, error) {
 	}
 
 	attrPath := fmt.Sprintf("%s/addr_adrfam", path)
-	addrFam, err := s.tr.Cmds().Read(s.ctx, attrPath, true)
+	addrFam, err := cmds.File(attrPath).ReadString(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", attrPath, err)
 	}
 	attrPath = fmt.Sprintf("%s/addr_traddr", path)
-	listenAddr, err := s.tr.Cmds().Read(s.ctx, attrPath, true)
+	listenAddr, err := cmds.File(attrPath).ReadString(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", attrPath, err)
 	}
 	attrPath = fmt.Sprintf("%s/addr_trsvcid", path)
-	listenPortRaw, err := s.tr.Cmds().Read(s.ctx, attrPath, true)
+	listenPortRaw, err := cmds.File(attrPath).ReadString(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", attrPath, err)
 	}
 	attrPath = fmt.Sprintf("%s/addr_trtype", path)
-	transportType, err := s.tr.Cmds().Read(s.ctx, attrPath, true)
+	transportType, err := cmds.File(attrPath).ReadString(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", attrPath, err)
 	}
@@ -80,10 +82,10 @@ func (s Snippets) ReadPort(portName string) (*Port, error) {
 
 	return &Port{
 		Name:          portName,
-		AddressFamily: string(addrFam),
-		ListenAddr:    string(listenAddr),
+		AddressFamily: addrFam,
+		ListenAddr:    listenAddr,
 		ListenPort:    listenPort,
-		TransportType: string(transportType),
+		TransportType: transportType,
 	}, nil
 }
 
@@ -93,7 +95,7 @@ func (s Snippets) ConfigurePort(c Port) error {
 		return fmt.Errorf("validate: %w", err)
 	}
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s", c.Name)
-	err = s.tr.SudoCmds().Mkdir(s.ctx, path, false)
+	err = s.tr.SudoCmds().Dir(path).Create(s.ctx, false)
 	if err != nil {
 		return fmt.Errorf("mkdir %s: %w", path, err)
 	}
@@ -112,12 +114,12 @@ func (s Snippets) ConfigurePort(c Port) error {
 
 func (s Snippets) DeletePort(portName string) error {
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s", portName)
-	return s.tr.SudoCmds().RmDir(s.ctx, path)
+	return s.tr.SudoCmds().Dir(path).RemoveSafe(s.ctx)
 }
 
 func (s Snippets) ListPortAttachments(portName string) ([]string, error) {
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s/subsystems/", portName)
-	return s.tr.Cmds().Ls(s.ctx, path)
+	return s.tr.Cmds().Dir(path).ListFiles(s.ctx)
 }
 
 func (s Snippets) AttachSubsysToPort(subsysNqn string, portName string) error {
@@ -132,5 +134,5 @@ func (s Snippets) AttachSubsysToPort(subsysNqn string, portName string) error {
 
 func (s Snippets) DetachNqnFromPort(subsysNqn string, portName string) error {
 	portsLink := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s/subsystems/%s", portName, subsysNqn)
-	return s.tr.SudoCmds().RmFile(s.ctx, portsLink)
+	return s.tr.SudoCmds().File(portsLink).Remove(s.ctx)
 }

@@ -250,6 +250,6 @@ func (s *state) Validate() error {
 }
 
 func readState(ctx context.Context, tr transport.Transport, dev string) (string, error) {
-	state, err := tr.Cmds().Read(ctx, fmt.Sprintf("/sys/class/nvme/%s/state", dev), true)
-	return string(state), err
+	state, err := tr.Cmds().File(fmt.Sprintf("/sys/class/nvme/%s/state", dev)).ReadString(ctx)
+	return state, err
 }

@@ -34,7 +34,7 @@ func (s *FsSnippets) WaitForBlockDeviceList(ctx context.Context, devices []strin
 
 	for _, devicePath := range devices {
 		err := transport.RetryUntil(period, endTime, func() error {
-			sr, err := s.tr.Cmds().Stat(ctx, devicePath)
+			sr, err := s.tr.Cmds().File(devicePath).Stat(ctx)
 			if err != nil {
 				return err
 			}
@@ -58,7 +58,7 @@ func (s *FsSnippets) WaitForBlockDeviceList(ctx context.Context, devices []strin
 
 func (s *FsSnippets) WaitForBlockDevice(ctx context.Context, device string, maxDuration time.Duration, period time.Duration) error {
 	return transport.Retry(period, maxDuration, func() error {
-		sr, err := s.tr.Cmds().Stat(ctx, device)
+		sr, err := s.tr.Cmds().File(device).Stat(ctx)
 		if err != nil {
 			return err
 		}
@@ -119,7 +119,7 @@ func (s *FsSnippets) GetBlkid(ctx context.Context, devicePath string) (*FsInfo, 
 }
 
 func (s *FsSnippets) EnsureMounted(ctx context.Context, sourcePath string, targetPath string, fsType string, mountOptions []string) (*MountInfo, error) {
-	err := s.tr.Cmds().Mkdir(ctx, targetPath, true)
+	err := s.tr.Cmds().Dir(targetPath).Create(ctx, true)
 	if err != nil {
 		return nil, fmt.Errorf("create target path: %w", err)
 	}
@@ -160,7 +160,7 @@ func (s *FsSnippets) EnsureMounted(ctx context.Context, sourcePath string, targe
 
 func (s *FsSnippets) FindBlockDevice(ctx context.Context, majorMinor string) (string, error) {
 	link := fmt.Sprintf("/sys/dev/block/%s/", majorMinor)
-	sr, err := s.tr.Cmds().Stat(ctx, link)
+	sr, err := s.tr.Cmds().File(link).Stat(ctx)
 	if err != nil {
 		return "", fmt.Errorf("failed to get device link: %w", err)
 	}
@@ -193,7 +193,7 @@ func WithMapGroup(onDisk string, mounted string) BindMountOption {
 }
 
 func (s *FsSnippets) EnsureBindMount(ctx context.Context, sourcePath string, targetPath string, opts ...BindMountOption) error {
-	err := s.tr.Cmds().Mkdir(ctx, targetPath, true)
+	err := s.tr.Cmds().Dir(targetPath).Create(ctx, true)
 	if err != nil {
 		return fmt.Errorf("create target path: %w", err)
 	}

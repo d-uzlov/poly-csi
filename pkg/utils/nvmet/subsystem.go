@@ -47,12 +47,14 @@ func CheckSubsystemsEquivalent(requested Subsys, existing Subsys) bool {
 
 func (s Snippets) ListSubsys() ([]string, error) {
 	path := "/sys/kernel/config/nvmet/subsystems/"
-	return s.tr.Cmds().Ls(s.ctx, path)
+	return s.tr.Cmds().Dir(path).ListFiles(s.ctx)
 }
 
 func (s Snippets) ReadSubsys(subsysNqn string) (*Subsys, error) {
+	cmds := s.tr.Cmds()
+
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s", subsysNqn)
-	stat, err := s.tr.Cmds().Stat(s.ctx, path)
+	stat, err := s.tr.Cmds().File(path).Stat(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("check if folder '%s' exists: %w", path, err)
 	}
@@ -65,41 +67,43 @@ func (s Snippets) ReadSubsys(subsysNqn string) (*Subsys, error) {
 	}
 
 	attrPath := fmt.Sprintf("%s/attr_model", path)
-	model, err := s.tr.Cmds().Read(s.ctx, attrPath, true)
+	model, err := cmds.File(attrPath).ReadString(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", attrPath, err)
 	}
 	attrPath = fmt.Sprintf("%s/attr_serial", path)
-	serial, err := s.tr.Cmds().Read(s.ctx, attrPath, true)
+	serial, err := cmds.File(attrPath).ReadString(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", attrPath, err)
 	}
 	attrPath = fmt.Sprintf("%s/attr_allow_any_host", path)
-	allowAnyHostRaw, err := s.tr.Cmds().Read(s.ctx, attrPath, true)
+	allowAnyHostRaw, err := cmds.File(attrPath).ReadString(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read %s: %w", attrPath, err)
 	}
 
 	allowAnyHost := false
-	if string(allowAnyHostRaw) == "1" {
+	if allowAnyHostRaw == "1" {
 		allowAnyHost = true
 	}
 
 	return &Subsys{
 		Nqn:          subsysNqn,
-		Model:        string(model),
-		Serial:       string(serial),
+		Model:        model,
+		Serial:       serial,
 		AllowAnyHost: allowAnyHost,
 	}, nil
 }
 
 func (s Snippets) ConfigureSubsys(c Subsys) error {
+	cmds := s.tr.SudoCmds()
+
 	err := c.Validate()
 	if err != nil {
 		return fmt.Errorf("validate: %w", err)
 	}
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s", c.Nqn)
-	err = s.tr.SudoCmds().Mkdir(s.ctx, path, false)
+	err = cmds.Dir(path).Create(s.ctx, false)
 	if err != nil {
 		return fmt.Errorf("mkdir %s: %w", path, err)
 	}
@@ -109,20 +113,20 @@ func (s Snippets) ConfigureSubsys(c Subsys) error {
 	}
 
 	attrPath := fmt.Sprintf("%s/attr_allow_any_host", path)
-	err = s.tr.SudoCmds().Write(s.ctx, attrPath, []byte(allowAnyHost))
+	err = cmds.File(attrPath).WriteDirect(s.ctx, []byte(allowAnyHost))
 	if err != nil {
 		return fmt.Errorf("write '%s' to %s/attr_allow_any_host: %w", allowAnyHost, path, err)
 	}
 	if c.Model != "" {
 		attrPath = fmt.Sprintf("%s/attr_model", path)
-		err = s.tr.SudoCmds().Write(s.ctx, attrPath, []byte(c.Model))
+		err = cmds.File(attrPath).WriteDirect(s.ctx, []byte(c.Model))
 		if err != nil {
 			return fmt.Errorf("write '%s' to %s/attr_model: %w", c.Model, path, err)
 		}
 	}
 	if c.Serial != "" {
 		attrPath = fmt.Sprintf("%s/attr_serial", path)
-		err = s.tr.SudoCmds().Write(s.ctx, attrPath, []byte(c.Serial))
+		err = cmds.File(attrPath).WriteDirect(s.ctx, []byte(c.Serial))
 		if err != nil {
 			return fmt.Errorf("write '%s' to %s/attr_serial: %w", c.Serial, path, err)
 		}
@@ -132,7 +136,7 @@ func (s Snippets) ConfigureSubsys(c Subsys) error {
 
 func (s Snippets) DeleteSubsys(subsysNqn string) error {
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s/", subsysNqn)
-	err := s.tr.SudoCmds().RmDir(s.ctx, path)
+	err := s.tr.SudoCmds().Dir(path).RemoveSafe(s.ctx)
 	if err != nil {
 		return fmt.Errorf("rmdir %s: %w", path, err)
 	}

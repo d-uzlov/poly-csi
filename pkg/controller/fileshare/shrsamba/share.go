@@ -83,7 +83,7 @@ func (sh *share) AttachPath(ctx context.Context, fsPath string) error {
 		return fmt.Errorf("configure user: %w", err)
 	}
 
-	err = sh.tr.SudoCmds().Chown(ctx, fsPath, sh.UserName, sh.UserName, true)
+	err = sh.tr.SudoCmds().Dir(fsPath).Chown(ctx, sh.UserName, sh.UserName)
 	if err != nil {
 		return fmt.Errorf("chown to share user: %w", err)
 	}

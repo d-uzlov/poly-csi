@@ -47,7 +47,7 @@ func (v *Volume) Serialize() (json.RawMessage, error) {
 }
 
 func (v *Volume) CreateState(ctx context.Context, size int64) error {
-	err := v.tr.SudoCmds().Mkdir(ctx, v.ContainerPath, false)
+	err := v.tr.SudoCmds().Dir(v.ContainerPath).Create(ctx, false)
 	if err != nil {
 		return fmt.Errorf("create volume container folder: %w", err)
 	}
@@ -103,12 +103,12 @@ func (v *Volume) DeleteState(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("delete main volume: %w", err)
 	}
-	list, err := v.tr.Cmds().Ls(ctx, v.ContainerPath)
+	list, err := v.tr.Cmds().Dir(v.ContainerPath).ListFiles(ctx)
 	if err != nil {
 		return fmt.Errorf("list volume container files: %w", err)
 	}
 	if len(list) == 0 {
-		err := v.tr.Cmds().RmDir(ctx, v.ContainerPath)
+		err := v.tr.Cmds().Dir(v.ContainerPath).RemoveSafe(ctx)
 		if err != nil {
 			return fmt.Errorf("delete empty volume container: %w", err)
 		}
@@ -151,7 +151,7 @@ func (v *Volume) MakeSnapshot(ctx context.Context, name string) (filevol.Snapsho
 }
 
 func (v *Volume) ReceiveSnapshot(ctx context.Context, sourceFile string, timeout time.Duration) error {
-	err := v.tr.SudoCmds().Mkdir(ctx, v.ContainerPath, false)
+	err := v.tr.SudoCmds().Dir(v.ContainerPath).Create(ctx, false)
 	if err != nil {
 		return fmt.Errorf("create volume container folder: %w", err)
 	}

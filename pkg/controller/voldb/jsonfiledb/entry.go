@@ -14,11 +14,6 @@ type Entry struct {
 	id           string
 }
 
-const (
-	uuidFile = "@uuid"
-	lockFile = "@lock"
-)
-
 func newEntry(tr transport.Transport, configFolder string, id string) *Entry {
 	return &Entry{
 		tr:           tr,
@@ -30,7 +25,7 @@ func newEntry(tr transport.Transport, configFolder string, id string) *Entry {
 func (e Entry) CheckValid(ctx context.Context) (empty bool, err error) {
 	cmds := e.tr.Cmds()
 
-	sr, err := cmds.Stat(ctx, e.id)
+	sr, err := cmds.File(e.id).Stat(ctx)
 	if err != nil {
 		return false, fmt.Errorf("stat %s: %w", e.id, err)
 	}
@@ -49,7 +44,7 @@ func (e Entry) SetData(ctx context.Context, data []byte) error {
 	cmds := e.tr.Cmds()
 
 	path := fmt.Sprintf("%s/%s", e.configFolder, e.id)
-	err := cmds.Write(ctx, path, data)
+	err := cmds.File(path).WriteSafe(ctx, data)
 	if err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
@@ -61,7 +56,7 @@ func (e Entry) GetData(ctx context.Context) ([]byte, error) {
 	cmds := e.tr.Cmds()
 
 	path := fmt.Sprintf("%s/%s", e.configFolder, e.id)
-	content, err := cmds.Read(ctx, path, false)
+	content, err := cmds.File(path).ReadBytes(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +70,7 @@ func (e Entry) Delete(ctx context.Context) error {
 	cmds := e.tr.Cmds()
 
 	path := fmt.Sprintf("%s/%s", e.configFolder, e.id)
-	err := cmds.RmFile(ctx, path)
+	err := cmds.File(path).Remove(ctx)
 	if err != nil {
 		return fmt.Errorf("delete %s: %w", path, err)
 	}

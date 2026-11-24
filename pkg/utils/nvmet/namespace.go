@@ -56,12 +56,14 @@ func CheckNamespaceEquivalent(requested Ns, existing Ns) bool {
 
 func (s Snippets) ListNamespaces(subsysNqn string) ([]string, error) {
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s/namespaces", subsysNqn)
-	return s.tr.Cmds().Ls(s.ctx, path)
+	return s.tr.Cmds().Dir(path).ListFiles(s.ctx)
 }
 
 func (s Snippets) ReadNamespace(subsysNqn string, nsid string) (*Ns, error) {
+	cmds := s.tr.Cmds()
+
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s/namespaces/%s", subsysNqn, nsid)
-	stat, err := s.tr.Cmds().Stat(s.ctx, path)
+	stat, err := s.tr.Cmds().File(path).Stat(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("check if folder '%s' exists: %w", path, err)
 	}
@@ -74,45 +76,45 @@ func (s Snippets) ReadNamespace(subsysNqn string, nsid string) (*Ns, error) {
 	}
 
 	attrPath := fmt.Sprintf("%s/device_path", path)
-	devicePath, err := s.tr.Cmds().Read(s.ctx, attrPath, true)
+	devicePath, err := cmds.File(attrPath).ReadString(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read '%s': %w", attrPath, err)
 	}
 
 	attrPath = fmt.Sprintf("%s/device_uuid", path)
-	deviceUuid, err := s.tr.Cmds().Read(s.ctx, attrPath, true)
+	deviceUuid, err := cmds.File(attrPath).ReadString(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read '%s': %w", attrPath, err)
 	}
 
 	attrPath = fmt.Sprintf("%s/device_nguid", path)
-	deviceGuid, err := s.tr.Cmds().Read(s.ctx, attrPath, true)
+	deviceGuid, err := cmds.File(attrPath).ReadString(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read '%s': %w", attrPath, err)
 	}
 
 	attrPath = fmt.Sprintf("%s/enable", path)
-	enabledStdout, err := s.tr.Cmds().Read(s.ctx, attrPath, true)
+	enabledStdout, err := cmds.File(attrPath).ReadString(s.ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read '%s': %w", attrPath, err)
 	}
 
 	enabled := false
-	switch string(enabledStdout) {
+	switch enabledStdout {
 	case "0":
 		enabled = false
 	case "1":
 		enabled = true
 	default:
-		return nil, fmt.Errorf("unknown state for 'enabled' property: '%s'", string(enabledStdout))
+		return nil, fmt.Errorf("unknown state for 'enabled' property: '%s'", enabledStdout)
 	}
 
 	return &Ns{
 		Nqn:        subsysNqn,
 		Nsid:       nsid,
-		DevicePath: string(devicePath),
-		DeviceUuid: string(deviceUuid),
-		DeviceGuid: string(deviceGuid),
+		DevicePath: devicePath,
+		DeviceUuid: deviceUuid,
+		DeviceGuid: deviceGuid,
 		Enabled:    enabled,
 	}, nil
 }
@@ -127,7 +129,7 @@ func (s Snippets) SetNamespaceEnabled(c Ns) (err error) {
 	}
 
 	attrPath := fmt.Sprintf("%s/enable", path)
-	err = s.tr.SudoCmds().Write(s.ctx, attrPath, []byte(enable))
+	err = s.tr.SudoCmds().File(attrPath).WriteDirect(s.ctx, []byte(enable))
 	if err != nil {
 		err = fmt.Errorf("write %s to '%s/enable': %w", enable, path, err)
 	}
@@ -148,7 +150,7 @@ func (s Snippets) ConfigureNamespace(c Ns) (err error) {
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s/namespaces/%s", c.Nqn, c.Nsid)
 
 	if existingNs == nil {
-		err := s.tr.SudoCmds().Mkdir(s.ctx, path, false)
+		err := s.tr.SudoCmds().Dir(path).Create(s.ctx, false)
 		if err != nil {
 			return fmt.Errorf("create ns '%s': %w", path, err)
 		}
@@ -206,7 +208,7 @@ func (s Snippets) ConfigureNamespace(c Ns) (err error) {
 
 func (s Snippets) DeleteNamespace(subsysNqn string, nsid string) error {
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s/namespaces/%s/", subsysNqn, nsid)
-	err := s.tr.SudoCmds().RmDir(s.ctx, path)
+	err := s.tr.SudoCmds().Dir(path).RemoveSafe(s.ctx)
 	if err != nil {
 		return fmt.Errorf("remove %s: %w", path, err)
 	}

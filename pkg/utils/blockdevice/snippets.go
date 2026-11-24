@@ -27,11 +27,11 @@ type IoLimit struct {
 }
 
 func (s *Snippets) SetCgroupsIoLimit(ctx context.Context, cgroupPath string, limit IoLimit) error {
-	id, err := s.tr.Cmds().Read(ctx, fmt.Sprintf("/sys/class/block/%s/dev", s.deviceName), false)
+	id, err := s.tr.Cmds().File(fmt.Sprintf("/sys/class/block/%s/dev", s.deviceName)).ReadString(ctx)
 	if err != nil {
 		return err
 	}
 
-	line := fmt.Sprintf("%s rbps=%s wbps=%s riops=%s wiops=%s", string(id), limit.ReadBW, limit.WriteBW, limit.ReadIops, limit.WriteIops)
-	return s.tr.Cmds().Write(ctx, fmt.Sprintf("%s/io.max", cgroupPath), []byte(line))
+	line := fmt.Sprintf("%s rbps=%s wbps=%s riops=%s wiops=%s", id, limit.ReadBW, limit.WriteBW, limit.ReadIops, limit.WriteIops)
+	return s.tr.Cmds().File(fmt.Sprintf("%s/io.max", cgroupPath)).WriteDirect(ctx, []byte(line))
 }

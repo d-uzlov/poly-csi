@@ -66,16 +66,16 @@ const lockFile = "lock"
 
 func (s *Snippets) readIndexUnsafe(ctx context.Context) (shelf int, slot int, err error) {
 	path := fmt.Sprintf("%s/index", s.gp.ConfigDir)
-	data, err := s.tr.Cmds().Read(ctx, path, false)
+	data, err := s.tr.Cmds().File(path).ReadString(ctx)
 	if err != nil {
 		return 0, 0, err
 	}
-	if data == nil {
+	if data == "" {
 		return s.minShelf, 0, nil
 	}
-	fields := strings.Fields(string(data))
+	fields := strings.Fields(data)
 	if len(fields) != 2 {
-		return 0, 0, fmt.Errorf("expected 'shelf slot', got '%s'", string(data))
+		return 0, 0, fmt.Errorf("expected 'shelf slot', got '%s'", data)
 	}
 	shelf, err = strconv.Atoi(fields[0])
 	if err != nil {
@@ -91,7 +91,7 @@ func (s *Snippets) readIndexUnsafe(ctx context.Context) (shelf int, slot int, er
 func (s *Snippets) writeIndexUnsafe(ctx context.Context, shelf int, slot int) error {
 	path := fmt.Sprintf("%s/index", s.gp.ConfigDir)
 	data := fmt.Sprintf("%d %d", shelf, slot)
-	err := s.tr.Cmds().Write(ctx, path, []byte(data))
+	err := s.tr.Cmds().File(path).WriteSafe(ctx, []byte(data))
 	if err != nil {
 		return err
 	}
@@ -100,7 +100,7 @@ func (s *Snippets) writeIndexUnsafe(ctx context.Context, shelf int, slot int) er
 
 func (s *Snippets) readShelfStateUnsafe(ctx context.Context, shelf int) (ShelfState, error) {
 	path := fmt.Sprintf("%s/shelf-%d.json", s.gp.ConfigDir, shelf)
-	data, err := s.tr.Cmds().Read(ctx, path, false)
+	data, err := s.tr.Cmds().File(path).ReadBytes(ctx)
 	if err != nil {
 		return ShelfState{}, err
 	}
@@ -127,7 +127,7 @@ func (s *Snippets) writeShelfStateUnsafe(ctx context.Context, state ShelfState) 
 	if err != nil {
 		return err
 	}
-	err = s.tr.Cmds().Write(ctx, path, data)
+	err = s.tr.Cmds().File(path).WriteSafe(ctx, data)
 	if err != nil {
 		return err
 	}
@@ -203,7 +203,7 @@ func (s *Snippets) configureShare(ctx context.Context, name string, share ShareC
 		return err
 	}
 
-	err = s.tr.Cmds().Write(ctx, file, buf.Bytes())
+	err = s.tr.Cmds().File(file).WriteSafe(ctx, buf.Bytes())
 	if err != nil {
 		return fmt.Errorf("write '%s': %w", file, err)
 	}
@@ -223,7 +223,7 @@ func (s Snippets) removeShare(ctx context.Context, name string) error {
 	if err != nil {
 		return fmt.Errorf("disable vblade service: %w", err)
 	}
-	err = s.tr.Cmds().RmFile(ctx, file)
+	err = s.tr.Cmds().File(file).Remove(ctx)
 	if err != nil {
 		return fmt.Errorf("remove '%s': %w", file, err)
 	}

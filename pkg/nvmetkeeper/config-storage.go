@@ -37,7 +37,7 @@ func (k *ConfigStorage) listPorts(ctx context.Context) ([]nvmet.Port, error) {
 	cmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/ports/", k.configFolder)
-	portsList, err := cmds.Ls(ctx, path)
+	portsList, err := cmds.Dir(path).ListFiles(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list '%s': %w", path, err)
 	}
@@ -45,7 +45,7 @@ func (k *ConfigStorage) listPorts(ctx context.Context) ([]nvmet.Port, error) {
 	var ports []nvmet.Port
 	for _, v := range portsList {
 		path := fmt.Sprintf("%s/ports/%s", k.configFolder, v)
-		stdout, err := cmds.Read(ctx, path, false)
+		stdout, err := cmds.File(path).ReadBytes(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("read '%s': %w", path, err)
 		}
@@ -66,7 +66,7 @@ func (k *ConfigStorage) listHosts(ctx context.Context) ([]nvmet.Host, error) {
 	cmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/hosts/", k.configFolder)
-	hostsList, err := cmds.Ls(ctx, path)
+	hostsList, err := cmds.Dir(path).ListFiles(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list '%s': %w", path, err)
 	}
@@ -74,7 +74,7 @@ func (k *ConfigStorage) listHosts(ctx context.Context) ([]nvmet.Host, error) {
 	var hosts []nvmet.Host
 	for _, v := range hostsList {
 		path := fmt.Sprintf("%s/hosts/%s", k.configFolder, v)
-		stdout, err := cmds.Read(ctx, path, false)
+		stdout, err := cmds.File(path).ReadBytes(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("read %s: %w", path, err)
 		}
@@ -98,7 +98,7 @@ func (k *ConfigStorage) listSubsystems(ctx context.Context) ([]savedSubsys, erro
 	cmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/subsystems/", k.configFolder)
-	subsystemsList, err := cmds.Ls(ctx, path)
+	subsystemsList, err := cmds.Dir(path).ListFiles(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list '%s': %w", path, err)
 	}
@@ -106,14 +106,14 @@ func (k *ConfigStorage) listSubsystems(ctx context.Context) ([]savedSubsys, erro
 	var subsystems []savedSubsys
 	for _, v := range subsystemsList {
 		path := fmt.Sprintf("%s/subsystems/%s/subsys.json", k.configFolder, v)
-		sr, err := cmds.Stat(ctx, path)
+		sr, err := cmds.File(path).Stat(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("stat '%s': %w", path, err)
 		}
 		if !sr.FileExists {
 			continue
 		}
-		stdout, err := cmds.Read(ctx, path, false)
+		stdout, err := cmds.File(path).ReadBytes(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("read '%s': %w", path, err)
 		}
@@ -127,7 +127,7 @@ func (k *ConfigStorage) listSubsystems(ctx context.Context) ([]savedSubsys, erro
 		}
 
 		path = fmt.Sprintf("%s/subsystems/%s/namespaces/", k.configFolder, v)
-		namespacesList, err := cmds.Ls(ctx, path)
+		namespacesList, err := cmds.Dir(path).ListFiles(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("list '%s': %w", path, err)
 		}
@@ -135,7 +135,7 @@ func (k *ConfigStorage) listSubsystems(ctx context.Context) ([]savedSubsys, erro
 		var namespaces []nvmet.Ns
 		for _, n := range namespacesList {
 			path := fmt.Sprintf("%s/subsystems/%s/namespaces/%v", k.configFolder, v, n)
-			stdout, err = cmds.Read(ctx, path, false)
+			stdout, err := cmds.File(path).ReadBytes(ctx)
 			if err != nil {
 				return nil, fmt.Errorf("read %s: %w", path, err)
 			}
@@ -152,13 +152,13 @@ func (k *ConfigStorage) listSubsystems(ctx context.Context) ([]savedSubsys, erro
 		}
 
 		path = fmt.Sprintf("%s/subsystems/%s/attachments/", k.configFolder, v)
-		attachments, err := cmds.Ls(ctx, path)
+		attachments, err := cmds.Dir(path).ListFiles(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("list '%s': %w", path, err)
 		}
 
 		path = fmt.Sprintf("%s/subsystems/%s/hosts/", k.configFolder, v)
-		hosts, err := cmds.Ls(ctx, path)
+		hosts, err := cmds.Dir(path).ListFiles(ctx)
 		if err != nil {
 			return nil, fmt.Errorf("list '%s': %w", path, err)
 		}
@@ -181,7 +181,7 @@ func (k *ConfigStorage) savePort(ctx context.Context, c nvmet.Port) error {
 	sudoCmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/ports/", k.configFolder)
-	err := sudoCmds.Mkdir(ctx, path, true)
+	err := sudoCmds.Dir(path).Create(ctx, true)
 	if err != nil {
 		return fmt.Errorf("mkdir %s: %w", path, err)
 	}
@@ -191,7 +191,7 @@ func (k *ConfigStorage) savePort(ctx context.Context, c nvmet.Port) error {
 	if err != nil {
 		return fmt.Errorf("marshal port to json: %w", err)
 	}
-	err = sudoCmds.Write(ctx, path, encoded)
+	err = sudoCmds.File(path).WriteSafe(ctx, encoded)
 	if err != nil {
 		return fmt.Errorf("write file '%s': %w", path, err)
 	}
@@ -206,7 +206,7 @@ func (k *ConfigStorage) deletePortConfig(ctx context.Context, name string) error
 	sudoCmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/ports/%s.json", k.configFolder, name)
-	err := sudoCmds.RmFile(ctx, path)
+	err := sudoCmds.File(path).Remove(ctx)
 	if err != nil {
 		return fmt.Errorf("rm %s: %w", path, err)
 	}
@@ -221,7 +221,7 @@ func (k *ConfigStorage) saveNamespace(ctx context.Context, c nvmet.Ns) error {
 	sudoCmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/subsystems/%s/namespaces", k.configFolder, c.Nqn)
-	err := sudoCmds.Mkdir(ctx, path, false)
+	err := sudoCmds.Dir(path).Create(ctx, false)
 	if err != nil {
 		return fmt.Errorf("create folder '%s': %w", path, err)
 	}
@@ -231,7 +231,7 @@ func (k *ConfigStorage) saveNamespace(ctx context.Context, c nvmet.Ns) error {
 		return fmt.Errorf("marshal port to json: %w", err)
 	}
 	path = fmt.Sprintf("%s/%s.json", path, c.Nsid)
-	err = sudoCmds.Write(ctx, path, encoded)
+	err = sudoCmds.File(path).WriteSafe(ctx, encoded)
 	if err != nil {
 		return fmt.Errorf("write file '%s': %w", path, err)
 	}
@@ -247,7 +247,7 @@ func (k *ConfigStorage) deleteNamespace(ctx context.Context, subsysNqn string, n
 	sudoCmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/subsystems/%s/namespaces/%s.json", k.configFolder, subsysNqn, nsid)
-	err := sudoCmds.RmFile(ctx, path)
+	err := sudoCmds.File(path).Remove(ctx)
 	if err != nil {
 		return fmt.Errorf("rm %s: %w", path, err)
 	}
@@ -262,7 +262,7 @@ func (k *ConfigStorage) saveSubsystem(ctx context.Context, c nvmet.Subsys) error
 	sudoCmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/subsystems/%s", k.configFolder, c.Nqn)
-	err := sudoCmds.Mkdir(ctx, path, true)
+	err := sudoCmds.Dir(path).Create(ctx, true)
 	if err != nil {
 		return fmt.Errorf("mkdir '%s': %w", path, err)
 	}
@@ -272,7 +272,7 @@ func (k *ConfigStorage) saveSubsystem(ctx context.Context, c nvmet.Subsys) error
 		return fmt.Errorf("marshal port to json: %w", err)
 	}
 	path = fmt.Sprintf("%s/subsys.json", path)
-	err = sudoCmds.Write(ctx, path, encoded)
+	err = sudoCmds.File(path).WriteSafe(ctx, encoded)
 	if err != nil {
 		return fmt.Errorf("write file '%s': %w", path, err)
 	}
@@ -287,7 +287,7 @@ func (k *ConfigStorage) deleteSubsystem(ctx context.Context, subsysNqn string) e
 	sudoCmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/subsystems/%s/", k.configFolder, subsysNqn)
-	err := sudoCmds.RmDirRecursive(ctx, path)
+	err := sudoCmds.Dir(path).RemoveRecursive(ctx)
 	if err != nil {
 		return fmt.Errorf("rm %s: %w", path, err)
 	}
@@ -302,13 +302,13 @@ func (k *ConfigStorage) saveSubsystemAttachment(ctx context.Context, subsysNqn s
 	sudoCmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/subsystems/%s/attachments", k.configFolder, subsysNqn)
-	err := sudoCmds.Mkdir(ctx, path, false)
+	err := sudoCmds.Dir(path).Create(ctx, false)
 	if err != nil {
 		return fmt.Errorf("create folder '%s': %w", path, err)
 	}
 
 	path = fmt.Sprintf("%s/%s", path, port)
-	err = sudoCmds.Write(ctx, path, nil)
+	err = sudoCmds.File(path).WriteDirect(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
@@ -324,7 +324,7 @@ func (k *ConfigStorage) deleteSubsystemAttachment(ctx context.Context, subsysNqn
 	sudoCmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/subsystems/%s/attachments/%s", k.configFolder, subsysNqn, port)
-	err := sudoCmds.RmFile(ctx, path)
+	err := sudoCmds.File(path).Remove(ctx)
 	if err != nil {
 		return fmt.Errorf("rm %s: %w", path, err)
 	}
@@ -339,7 +339,7 @@ func (k *ConfigStorage) saveHost(ctx context.Context, c nvmet.Host) error {
 	sudoCmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/hosts/", k.configFolder)
-	err := sudoCmds.Mkdir(ctx, path, true)
+	err := sudoCmds.Dir(path).Create(ctx, true)
 	if err != nil {
 		return fmt.Errorf("mkdir %s: %w", path, err)
 	}
@@ -350,7 +350,7 @@ func (k *ConfigStorage) saveHost(ctx context.Context, c nvmet.Host) error {
 	}
 
 	path = fmt.Sprintf("%s/hosts/%s.json", k.configFolder, c.Nqn)
-	err = sudoCmds.Write(ctx, path, encoded)
+	err = sudoCmds.File(path).WriteSafe(ctx, encoded)
 	if err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
@@ -366,13 +366,13 @@ func (k *ConfigStorage) saveHostAttachment(ctx context.Context, subsysNqn string
 	sudoCmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/subsystems/%s/hosts", k.configFolder, subsysNqn)
-	err := sudoCmds.Mkdir(ctx, path, false)
+	err := sudoCmds.Dir(path).Create(ctx, false)
 	if err != nil {
 		return fmt.Errorf("create folder '%s': %w", path, err)
 	}
 
 	path = fmt.Sprintf("%s/subsystems/%s/hosts/%s", k.configFolder, subsysNqn, hostNqn)
-	err = sudoCmds.Write(ctx, path, nil)
+	err = sudoCmds.File(path).WriteDirect(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
@@ -388,7 +388,7 @@ func (k *ConfigStorage) deleteHostAttachment(ctx context.Context, subsysNqn stri
 	sudoCmds := k.tr.Cmds()
 
 	path := fmt.Sprintf("%s/subsystems/%s/hosts/%s", k.configFolder, subsysNqn, hostNqn)
-	err := sudoCmds.RmFile(ctx, path)
+	err := sudoCmds.File(path).Remove(ctx)
 	if err != nil {
 		return fmt.Errorf("rm %s: %w", path, err)
 	}

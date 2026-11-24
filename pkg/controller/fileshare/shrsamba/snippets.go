@@ -103,7 +103,7 @@ func (s snippets) configureShare(ctx context.Context, name string, config ShareP
 
 	configFile := fmt.Sprintf("%s/%s.conf", s.gp.sambaConfigDir, name)
 
-	err = s.tr.SudoCmds().Write(ctx, configFile, buf.Bytes())
+	err = s.tr.SudoCmds().File(configFile).WriteSafe(ctx, buf.Bytes())
 	if err != nil {
 		return fmt.Errorf("write '%s': %w", configFile, err)
 	}
@@ -116,7 +116,7 @@ func (s snippets) configureShare(ctx context.Context, name string, config ShareP
 
 func (s snippets) removeShare(ctx context.Context, name string) error {
 	configFile := fmt.Sprintf("%s/%s.conf", s.gp.sambaConfigDir, name)
-	err := s.tr.SudoCmds().RmFile(ctx, configFile)
+	err := s.tr.SudoCmds().File(configFile).Remove(ctx)
 	if err != nil {
 		return fmt.Errorf("remove '%s': %w", configFile, err)
 	}

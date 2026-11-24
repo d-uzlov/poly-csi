@@ -59,7 +59,7 @@ func (s *state) Mount(ctx context.Context, req filecon.MountRequest) error {
 	}
 
 	if req.FsGroup != "" {
-		err = s.tr.Cmds().Chown(ctx, req.TargetPath, "root", req.FsGroup, false)
+		err = s.tr.Cmds().File(req.TargetPath).Chown(ctx, "root", req.FsGroup)
 		if err != nil {
 			return fmt.Errorf("chown fs root: %w", err)
 		}

@@ -43,7 +43,7 @@ func (v *Volume) Serialize() (json.RawMessage, error) {
 }
 
 func (v *Volume) CreateState(ctx context.Context, size int64) error {
-	err := v.tr.SudoCmds().Mkdir(ctx, v.Path, true)
+	err := v.tr.SudoCmds().Dir(v.Path).Create(ctx, true)
 	if err != nil {
 		return fmt.Errorf("create volume folder: %w", err)
 	}
@@ -52,7 +52,7 @@ func (v *Volume) CreateState(ctx context.Context, size int64) error {
 }
 
 func (v *Volume) ReadState(ctx context.Context) (*filevol.VolumeState, error) {
-	sr, err := v.tr.Cmds().Stat(ctx, v.Path)
+	sr, err := v.tr.Cmds().File(v.Path).Stat(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("stat: %w", err)
 	}
@@ -68,7 +68,7 @@ func (v *Volume) ReadState(ctx context.Context) (*filevol.VolumeState, error) {
 }
 
 func (v *Volume) DeleteState(ctx context.Context) error {
-	err := v.tr.SudoCmds().RmDirRecursive(ctx, v.Path)
+	err := v.tr.SudoCmds().Dir(v.Path).RemoveRecursive(ctx)
 	if err != nil {
 		return fmt.Errorf("remove %s: %w", v.Path, err)
 	}

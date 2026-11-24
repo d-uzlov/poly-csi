@@ -41,8 +41,10 @@ func New(conf blockapi.CommonConfig) (blockapi.Manager, error) {
 }
 
 func (c *connector) setAoeModuleParams(ctx context.Context, conf AoeConfig) error {
+	cmds := c.conf.Tr.Cmds()
+
 	const folder = "/sys/module/aoe/parameters/"
-	err := c.conf.Tr.Cmds().Write(ctx, folder+"/aoe_iflist", []byte(strings.Join(conf.Interfaces, " ")))
+	err := cmds.File(folder+"/aoe_iflist").WriteDirect(ctx, []byte(strings.Join(conf.Interfaces, " ")))
 	if err != nil {
 		return fmt.Errorf("set aoe_iflist: %w", err)
 	}
@@ -51,7 +53,7 @@ func (c *connector) setAoeModuleParams(ctx context.Context, conf AoeConfig) erro
 		// disable timeout by default
 		conf.DeadSecs = "0"
 	}
-	err = c.conf.Tr.Cmds().Write(ctx, folder+"/aoe_deadsecs", []byte(conf.DeadSecs))
+	err = cmds.File(folder+"/aoe_deadsecs").WriteDirect(ctx, []byte(conf.DeadSecs))
 	if err != nil {
 		return fmt.Errorf("set aoe_deadsecs: %w", err)
 	}
@@ -59,7 +61,7 @@ func (c *connector) setAoeModuleParams(ctx context.Context, conf AoeConfig) erro
 	if conf.MaxOut == "" {
 		conf.MaxOut = "64"
 	}
-	err = c.conf.Tr.Cmds().Write(ctx, folder+"/aoe_maxout", []byte(conf.MaxOut))
+	err = cmds.File(folder+"/aoe_maxout").WriteDirect(ctx, []byte(conf.MaxOut))
 	if err != nil {
 		return fmt.Errorf("set aoe_maxout: %w", err)
 	}
@@ -68,7 +70,7 @@ func (c *connector) setAoeModuleParams(ctx context.Context, conf AoeConfig) erro
 		// 2560 seems to be the default value on modern linux
 		conf.MaxSectors = "2560"
 	}
-	err = c.conf.Tr.Cmds().Write(ctx, folder+"/aoe_maxsectors", []byte(conf.MaxSectors))
+	err = cmds.File(folder+"/aoe_maxsectors").WriteDirect(ctx, []byte(conf.MaxSectors))
 	if err != nil {
 		return fmt.Errorf("set aoe_maxsectors: %w", err)
 	}

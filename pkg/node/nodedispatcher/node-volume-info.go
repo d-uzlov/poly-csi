@@ -185,7 +185,7 @@ func (nvi *NodeVolumeInfo) cleanup(ctx context.Context) (err error) {
 		nvi.FsType = ""
 	}
 
-	err = nvi.tr.Cmds().RmDir(ctx, nvi.FsStagePath)
+	err = nvi.tr.Cmds().Dir(nvi.FsStagePath).RemoveSafe(ctx)
 	if err != nil {
 		return fmt.Errorf("remove stage mount folder: %w", err)
 	}

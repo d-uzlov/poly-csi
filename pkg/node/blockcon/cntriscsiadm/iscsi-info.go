@@ -21,11 +21,11 @@ func (c *connector) GetInfo(ctx context.Context) (blockspec.NodeInfo, error) {
 }
 
 func (c *connector) parseIqn(tr transport.Transport, ctx context.Context) (string, error) {
-	initiatorInfo, err := tr.SudoCmds().Read(ctx, c.config.InitiatorNamePath, false)
+	initiatorInfo, err := tr.SudoCmds().File(c.config.InitiatorNamePath).ReadString(ctx)
 	if err != nil {
 		return "", fmt.Errorf("read initiatorname.iscsi: %w", err)
 	}
-	for v := range strings.Lines(string(initiatorInfo)) {
+	for v := range strings.Lines(initiatorInfo) {
 		v = strings.TrimSpace(v)
 		if v == "" || v[0] == '#' {
 			continue

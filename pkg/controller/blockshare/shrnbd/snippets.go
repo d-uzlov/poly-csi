@@ -49,7 +49,7 @@ func (s *Snippets) configureShare(ctx context.Context, name string, share ShareC
 		return err
 	}
 
-	err = s.tr.SudoCmds().Write(ctx, file, buf.Bytes())
+	err = s.tr.SudoCmds().File(file).WriteSafe(ctx, buf.Bytes())
 	if err != nil {
 		return fmt.Errorf("write '%s': %w", file, err)
 	}
@@ -63,7 +63,7 @@ func (s *Snippets) configureShare(ctx context.Context, name string, share ShareC
 func (s Snippets) removeShare(ctx context.Context, name string) error {
 	file := fmt.Sprintf("%s/%s.conf", s.gp.configDir, name)
 
-	err := s.tr.SudoCmds().RmFile(ctx, file)
+	err := s.tr.SudoCmds().File(file).Remove(ctx)
 	if err != nil {
 		return fmt.Errorf("remove '%s': %w", file, err)
 	}

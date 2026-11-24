@@ -80,12 +80,11 @@ func (s *state) GetDevices(ctx context.Context) ([]string, error) {
 		// /sys/class/iscsi_connection/connectionX\:0/state
 		statePath := fmt.Sprintf("/sys/class/iscsi_session/session%s/state", v.index)
 		err = transport.Retry(time.Millisecond*100, time.Second, func() error {
-			stateBytes, err := s.tr.Cmds().Read(ctx, statePath, true)
+			state, err := s.tr.Cmds().File(statePath).ReadString(ctx)
 			if err != nil {
 				// runtime errors should be self-explanatory
 				return err
 			}
-			state := string(stateBytes)
 			if state != "LOGGED_IN" {
 				return fmt.Errorf("unexpected iscsi session state: %s", state)
 			}
@@ -100,7 +99,7 @@ func (s *state) GetDevices(ctx context.Context) ([]string, error) {
 		deviceLink := fmt.Sprintf(s.DevFolder+"/disk/by-path/ip-%s-iscsi-%s-lun-0", v.address, v.iqn)
 		// iscsi creates links in background, need to wait for it to appear
 		err = transport.Retry(time.Millisecond*100, time.Second, func() error {
-			stat, err := s.tr.Cmds().Stat(ctx, deviceLink)
+			stat, err := s.tr.Cmds().File(deviceLink).Stat(ctx)
 			if err != nil {
 				// runtime errors should be self-explanatory
 				return err

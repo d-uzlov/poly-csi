@@ -42,7 +42,7 @@ func (s nfsSnippets) configureNfsShare(ctx context.Context, name string, share n
 	}
 	exportsFile := fmt.Sprintf("/etc/exports.d/%s.exports", name)
 
-	err := s.tr.SudoCmds().Write(ctx, exportsFile, []byte(line))
+	err := s.tr.SudoCmds().File(exportsFile).WriteSafe(ctx, []byte(line))
 	if err != nil {
 		return fmt.Errorf("write '%s': %w", exportsFile, err)
 	}
@@ -55,7 +55,7 @@ func (s nfsSnippets) configureNfsShare(ctx context.Context, name string, share n
 
 func (s nfsSnippets) removeNfsShare(ctx context.Context, name string) error {
 	exportsFile := fmt.Sprintf("/etc/exports.d/%s.exports", name)
-	err := s.tr.SudoCmds().RmFile(ctx, exportsFile)
+	err := s.tr.SudoCmds().File(exportsFile).Remove(ctx)
 	if err != nil {
 		return fmt.Errorf("remove '%s': %w", exportsFile, err)
 	}
