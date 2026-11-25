@@ -4,7 +4,7 @@ file=$2
 lock_version=poly_csi_lock_2
 
 content=$(cat "$file") || exit 11
-read -r header l_id l_start l_end  << EOF
+read -r header l_id l_start l_end _ << EOF
 $content
 EOF
 
