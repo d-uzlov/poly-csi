@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"slices"
 	"syscall"
 	"time"
 
 	"al.essio.dev/pkg/shellescape"
+	"golang.org/x/sys/unix"
 	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/transport"
 	"meoe.io/poly-csi/pkg/transport/executils"
@@ -87,7 +87,27 @@ func (s *localExecWrapper) RunCommand(ctx context.Context, cmd []string, opts ..
 	logs.FromCtx(ctx).Command("local exec: running command", "cmd", cmdString)
 
 	if options.LockFile != "" {
-		cmd = slices.Concat([]string{"flock", "-n", "-E", "200", options.LockFile}, cmd)
+		f, err := os.OpenFile(options.LockFile, os.O_CREATE|os.O_RDWR, 0666)
+		if err != nil {
+			return transport.RunResult{}, fmt.Errorf("open lock file: %w", err)
+		}
+		defer f.Close()
+
+		err = unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB)
+		if err != nil {
+			if errors.Is(err, unix.EWOULDBLOCK) {
+				return transport.RunResult{}, fmt.Errorf("lock file is already locked")
+			}
+			return transport.RunResult{}, fmt.Errorf("acquire lock: %w", err)
+		}
+		defer unix.Flock(int(f.Fd()), unix.LOCK_UN)
+	}
+
+	start := time.Now()
+	if options.Timeout != nil {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, *options.Timeout)
+		defer cancel()
 	}
 
 	ec := exec.CommandContext(ctx, cmd[0], cmd[1:]...)
@@ -117,6 +137,8 @@ func (s *localExecWrapper) RunCommand(ctx context.Context, cmd []string, opts ..
 			for s.Scan() {
 				options.StreamingStdoutLines(s.Text())
 			}
+			// make linter happy
+			// if some important error happened, it will likely be reported as exec error
 			_ = s.Err()
 		}()
 	} else if options.DisableStdout {
@@ -141,13 +163,6 @@ func (s *localExecWrapper) RunCommand(ctx context.Context, cmd []string, opts ..
 		}
 		defer file.Close()
 		ec.Stdin = file
-	}
-
-	start := time.Now()
-	if options.Timeout != nil {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, *options.Timeout)
-		defer cancel()
 	}
 
 	err := ec.Start()
@@ -187,7 +202,7 @@ func (s *localExecWrapper) RunCommand(ctx context.Context, cmd []string, opts ..
 
 	if waitErr != nil {
 		if ok := errors.As(waitErr, &exitErr); !ok {
-			return transport.RunResult{}, err
+			return transport.RunResult{}, waitErr
 		}
 	}
 
@@ -202,10 +217,6 @@ func (s *localExecWrapper) RunCommand(ctx context.Context, cmd []string, opts ..
 	}
 	if exitErr != nil {
 		result.ExitCode = exitErr.ExitCode()
-	}
-
-	if result.ExitCode == 200 {
-			return transport.RunResult{}, fmt.Errorf("failed to acquire lock")
 	}
 
 	return result, nil
