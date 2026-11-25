@@ -16,64 +16,35 @@ type file struct {
 }
 
 func (f *file) ReadBytes(ctx context.Context) ([]byte, error) {
-	if ctx.Err() != nil {
-		return nil, ctx.Err()
-	}
-
 	cmd := []string{"cat", f.path}
 	runResult, err := f.tr.RunCommand(ctx, cmd, transport.WithSudo(f.sudo))
 	if err != nil {
 		return nil, err
 	}
-	if runResult.ExitCode != 0 {
-		if strings.Contains(string(runResult.Stderr), "No such file or directory") {
-			return nil, nil
-		}
-		return nil, transport.FormatRunError(runResult)
+	if runResult.ExitCode == 0 {
+		return runResult.Stdout, nil
 	}
-	return runResult.Stdout, nil
+
+	if strings.Contains(string(runResult.Stderr), "No such file or directory") {
+		return nil, nil
+	}
+	return nil, transport.FormatRunError(runResult)
 }
 
 func (f *file) ReadString(ctx context.Context) (string, error) {
-	if ctx.Err() != nil {
-		return "", ctx.Err()
-	}
-
-	cmd := []string{"cat", f.path}
-	runResult, err := f.tr.RunCommand(ctx, cmd, transport.WithSudo(f.sudo))
+	b, err := f.ReadBytes(ctx)
 	if err != nil {
 		return "", err
 	}
-	if runResult.ExitCode != 0 {
-		if strings.Contains(string(runResult.Stderr), "No such file or directory") {
-			return "", nil
-		}
-		return "", transport.FormatRunError(runResult)
-	}
-	return strings.TrimSpace(string(runResult.Stdout)), nil
+	return strings.TrimSpace(string(b)), nil
 }
 
 func (f *file) WriteDirect(ctx context.Context, data []byte) error {
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-
 	cmd := []string{"tee", f.path}
-	runResult, err := f.tr.RunCommand(ctx, cmd, transport.WithSudo(f.sudo), transport.WithStdinBytes(data), transport.WithoutStdout())
-	if err != nil {
-		return err
-	}
-	if runResult.ExitCode != 0 {
-		return transport.FormatRunError(runResult)
-	}
-	return nil
+	return transport.CheckedRun(ctx, f.tr, cmd, transport.WithSudo(f.sudo), transport.WithStdinBytes(data), transport.WithoutStdout())
 }
 
 func (f *file) WriteSafe(ctx context.Context, data []byte) error {
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-
 	tmpFile := f.ec.File(f.path + ".~tmp")
 
 	err := tmpFile.WriteDirect(ctx, data)
@@ -84,55 +55,25 @@ func (f *file) WriteSafe(ctx context.Context, data []byte) error {
 }
 
 func (f *file) Move(ctx context.Context, dest string) error {
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-
 	if f.path == dest {
 		return nil
 	}
 
 	cmd := []string{"mv", f.path, dest}
-	runResult, err := f.tr.RunCommand(ctx, cmd, transport.WithSudo(f.sudo), transport.WithoutStdout())
-	if err != nil {
-		return err
-	}
-	if runResult.ExitCode != 0 {
-		if strings.Contains(string(runResult.Stderr), "are the same file") {
-			return nil
-		}
-		return transport.FormatRunError(runResult)
-	}
-	return nil
+	_, err := transport.RelaxedRun(ctx, f.tr, cmd, "are the same file", transport.WithSudo(f.sudo), transport.WithoutStdout())
+	return err
 }
 
 func (f *file) Remove(ctx context.Context) error {
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-
 	cmd := []string{"rm", f.path}
-	runResult, err := f.tr.RunCommand(ctx, cmd, transport.WithSudo(f.sudo), transport.WithoutStdout())
-	if err != nil {
-		return err
-	}
-	if runResult.ExitCode != 0 {
-		if strings.Contains(string(runResult.Stderr), "No such file or directory") {
-			return nil
-		}
-		return transport.FormatRunError(runResult)
-	}
-	return nil
+	_, err := transport.RelaxedRun(ctx, f.tr, cmd, "No such file or directory", transport.WithSudo(f.sudo), transport.WithoutStdout())
+	return err
 }
 
 // readLink reads a path in filesystem, following symlinks.
 // Returns same filename if last part does not exist.
 // Returns empty value if parent paths don't exist.
 func (f *file) readLink(ctx context.Context) (string, error) {
-	if ctx.Err() != nil {
-		return "", ctx.Err()
-	}
-
 	// -f means follow symlinks and print same filename for non-existent files
 	// -n no newline
 	// can't use proper --canonicalize and --no-newline because we need to support busybox version of readlink
@@ -141,25 +82,21 @@ func (f *file) readLink(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if runResult.ExitCode != 0 {
-		if runResult.ExitCode == 1 && len(runResult.Stdout) == 0 && len(runResult.Stderr) == 0 {
-			// it's arguable if we should return nil value or an error here
-			// TODO change interface?
+	switch runResult.ExitCode {
+	case 0:
+		if len(runResult.Stdout) == 0 {
+			return "", fmt.Errorf("readlink gave empty result")
+		}
+		return string(runResult.Stdout), nil
+	case 1:
+		if len(runResult.Stdout) == 0 && len(runResult.Stderr) == 0 {
 			return "", nil
 		}
-		return "", transport.FormatRunError(runResult)
 	}
-	if len(runResult.Stdout) == 0 {
-		return "", fmt.Errorf("readlink gave empty result")
-	}
-	return string(runResult.Stdout), nil
+	return "", transport.FormatRunError(runResult)
 }
 
 func (f *file) Stat(ctx context.Context) (transport.StatResult, error) {
-	if ctx.Err() != nil {
-		return transport.StatResult{}, ctx.Err()
-	}
-
 	realPath, err := f.readLink(ctx)
 	if err != nil {
 		return transport.StatResult{}, fmt.Errorf("readlink: %w", err)
@@ -172,7 +109,7 @@ func (f *file) Stat(ctx context.Context) (transport.StatResult, error) {
 			ParentExists: false,
 		}, nil
 	}
-	
+
 	// %F : file type
 	// %u : numeric user id
 	// %g : numeric group id
@@ -238,26 +175,20 @@ func (f *file) Stat(ctx context.Context) (transport.StatResult, error) {
 }
 
 func (f *file) Chown(ctx context.Context, user string, group string) error {
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
 	if user == "" && group == "" {
 		return fmt.Errorf("user and group are empty")
 	}
 
 	// -L : dereference all symlinks
 	cmd := []string{"chown", "-L", fmt.Sprintf("%s:%s", user, group), f.path}
-	return transport.CheckedRun(ctx, f.tr, cmd, transport.WithSudo(f.sudo))
+	return transport.CheckedRun(ctx, f.tr, cmd, transport.WithSudo(f.sudo), transport.WithoutStdout())
 }
 
 func (f *file) Chmod(ctx context.Context, mode string) error {
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
 	if mode == "" {
 		return fmt.Errorf("mode is empty")
 	}
 
 	cmd := []string{"chmod", mode, f.path}
-	return transport.CheckedRun(ctx, f.tr, cmd, transport.WithSudo(f.sudo))
+	return transport.CheckedRun(ctx, f.tr, cmd, transport.WithSudo(f.sudo), transport.WithoutStdout())
 }

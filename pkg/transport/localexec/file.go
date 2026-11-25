@@ -39,20 +39,11 @@ func (f *file) ReadBytes(ctx context.Context) ([]byte, error) {
 }
 
 func (f *file) ReadString(ctx context.Context) (string, error) {
-	finishCh := make(chan struct{})
-	var result []byte
-	var err error
-	go func() {
-		defer close(finishCh)
-		result, err = f.readSync(ctx)
-	}()
-
-	select {
-	case <-ctx.Done():
-		return "", ctx.Err()
-	case <-finishCh:
-		return strings.TrimSpace(string(result)), err
+	b, err := f.ReadBytes(ctx)
+	if err != nil {
+		return "", err
 	}
+	return strings.TrimSpace(string(b)), nil
 }
 
 func (f *file) readSync(ctx context.Context) ([]byte, error) {

@@ -40,7 +40,7 @@ func (ec *ExecCommands) Dir(path string) transport.Dir {
 
 func (ec *ExecCommands) StatFs(ctx context.Context, path string) (*transport.FsSizeInfo, error) {
 	cmd := []string{"stat", "--file-system", "--printf=%S %a %b", path}
-	stdout, err := transport.CheckedRunStdout(ctx, ec.tr, cmd)
+	stdout, err := transport.CheckedRunStdout(ctx, ec.tr, cmd, transport.WithSudo(ec.sudo))
 	if err != nil {
 		return nil, fmt.Errorf("stat fs: %w", err)
 	}
@@ -72,7 +72,7 @@ func (ec *ExecCommands) StatFs(ctx context.Context, path string) (*transport.FsS
 
 func (ec *ExecCommands) MakeSymlink(ctx context.Context, link string, target string) error {
 	cmd := []string{"ln", "--symbolic", "--no-target-directory", target, link}
-	return transport.CheckedRun(ctx, ec.tr, cmd, transport.WithSudo(ec.sudo))
+	return transport.CheckedRun(ctx, ec.tr, cmd, transport.WithSudo(ec.sudo), transport.WithoutStdout())
 }
 
 func (ec *ExecCommands) MkFifo(ctx context.Context, path string) error {
