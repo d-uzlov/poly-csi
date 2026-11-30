@@ -37,7 +37,7 @@ func (m *JsonFileDatabase) CreateEntry(ctx context.Context, name string) (voldb.
 		return nil, fmt.Errorf("entry name '%s' is invalid", name)
 	}
 
-	entry := newEntry(m.tr, m.config.Directory, name)
+	entry := newEntry(m.tr, m.config.Directory, name+".json")
 
 	return entry, nil
 }
@@ -47,8 +47,7 @@ func (m *JsonFileDatabase) FindEntry(ctx context.Context, name string) (voldb.En
 		return nil, fmt.Errorf("entry name '%s' is invalid", name)
 	}
 
-	folder := fmt.Sprintf("%s/%s", m.config.Directory, name)
-	entry := newEntry(m.tr, folder, "")
+	entry := newEntry(m.tr, m.config.Directory, name+".json")
 	empty, err := entry.CheckValid(ctx)
 	if empty {
 		return nil, nil

@@ -25,16 +25,17 @@ func newEntry(tr transport.Transport, configFolder string, id string) *Entry {
 func (e Entry) CheckValid(ctx context.Context) (empty bool, err error) {
 	cmds := e.tr.Cmds()
 
-	sr, err := cmds.File(e.id).Stat(ctx)
+	path := fmt.Sprintf("%s/%s", e.configFolder, e.id)
+	sr, err := cmds.File(path).Stat(ctx)
 	if err != nil {
-		return false, fmt.Errorf("stat %s: %w", e.id, err)
+		return false, fmt.Errorf("stat %s: %w", path, err)
 	}
 	if !sr.FileExists {
 		// return true, fmt.Errorf("stat %s: directory is not found", e.directory)
 		return true, nil
 	}
-	if !sr.IsDirectory() {
-		return false, fmt.Errorf("path '%s' is not a directory", e.id)
+	if !sr.IsFile() {
+		return false, fmt.Errorf("path '%s' is not a regular file", e.id)
 	}
 
 	return false, nil

@@ -13,7 +13,6 @@ import (
 	"meoe.io/poly-csi/pkg/controller/blockshare/blkshrfactory"
 	"meoe.io/poly-csi/pkg/controller/blockvolume"
 	"meoe.io/poly-csi/pkg/controller/blockvolume/blkvolfactory"
-	"meoe.io/poly-csi/pkg/controller/voldb"
 	"meoe.io/poly-csi/pkg/controller/voldbwrapper"
 	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/node/filecon"
@@ -24,7 +23,7 @@ import (
 type DispatchBlockFs struct {
 	conf    *DispatcherConf
 	dbSrv   *parsedServer
-	dbEntry voldb.Entry
+	dbEntry voldbwrapper.Wrapper
 
 	rawName string
 	uuid    string
@@ -76,8 +75,12 @@ func NewDispatchBlockFs(conf *DispatcherConf, uuid string) VolumeDriver {
 	}
 }
 
+func (df *DispatchBlockFs) makeEntryId() string {
+	return fmt.Sprintf("block-vol-%s", df.rawName)
+}
+
 func (df *DispatchBlockFs) MakeVolumeId() string {
-	return createVolumeId(df.dbSrv.Conf.StableId, df.rawName)
+	return createVolumeId(df.dbSrv.Conf.StableId, df.makeEntryId())
 }
 
 func (df *DispatchBlockFs) ParseRequest(req *csi.CreateVolumeRequest, parser *serialmaps.Parser) error {
@@ -213,12 +216,11 @@ func (df *DispatchBlockFs) InitHandles() error {
 }
 
 func (df *DispatchBlockFs) Create(ctx context.Context) error {
-	entryName := fmt.Sprintf("pvc-%s.json", df.rawName)
-	dbEntry, err := df.dbSrv.dbInstance.CreateEntry(ctx, entryName)
+	dbEntry, err := df.dbSrv.dbInstance.CreateEntry(ctx, df.makeEntryId())
 	if err != nil {
 		return fmt.Errorf("create db entry: %w", err)
 	}
-	df.dbEntry = dbEntry
+	df.dbEntry = voldbwrapper.New(dbEntry)
 
 	props := map[string]filecon.StorageProperties{}
 	for k, v := range df.Block {
@@ -527,8 +529,7 @@ func (df *DispatchBlockFs) Save(ctx context.Context) error {
 		return fmt.Errorf("marshal: %w", err)
 	}
 
-	w := voldbwrapper.New(df.dbEntry)
-	err = w.SetVolumeInfo(ctx, voldbwrapper.VolumeInfo{
+	err = df.dbEntry.SetVolumeInfo(ctx, voldbwrapper.VolumeInfo{
 		VolumeType: "block-fs",
 		Data:       data,
 	})
@@ -539,7 +540,7 @@ func (df *DispatchBlockFs) Save(ctx context.Context) error {
 	return nil
 }
 
-func (ds *SerializedDispatchBlockFs) parse(ctx context.Context, conf *DispatcherConf, dbSrv *parsedServer) (DispatchBlockFs, error) {
+func (ds *SerializedDispatchBlockFs) parse(ctx context.Context, conf *DispatcherConf, dbSrv *parsedServer, dbEntry voldbwrapper.Wrapper) (DispatchBlockFs, error) {
 	result := DispatchBlockFs{
 		conf:        conf,
 		dbSrv:       dbSrv,
@@ -552,11 +553,6 @@ func (ds *SerializedDispatchBlockFs) parse(ctx context.Context, conf *Dispatcher
 		Block:       map[string]BlockInfo{},
 	}
 
-	entryName := fmt.Sprintf("pvc-%s.json", ds.RawName)
-	dbEntry, err := result.dbSrv.dbInstance.CreateEntry(ctx, entryName)
-	if err != nil {
-		return result, fmt.Errorf("find db entry: %w", err)
-	}
 	result.dbEntry = dbEntry
 
 	fsInfo, err := fsfactory.GetByType(result.FsType)

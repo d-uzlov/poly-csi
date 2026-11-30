@@ -13,7 +13,6 @@ import (
 	"meoe.io/poly-csi/pkg/controller/fileshare/filesharefactory"
 	"meoe.io/poly-csi/pkg/controller/filevol"
 	"meoe.io/poly-csi/pkg/controller/filevol/filevolfactory"
-	"meoe.io/poly-csi/pkg/controller/voldb"
 	"meoe.io/poly-csi/pkg/controller/voldbwrapper"
 	"meoe.io/poly-csi/pkg/utils/serialmaps"
 )
@@ -31,7 +30,7 @@ type DispatchNativeFs struct {
 	idHelper IdHelper
 	parser   *serialmaps.Parser
 
-	dbEntry voldb.Entry
+	dbEntry voldbwrapper.Wrapper
 
 	serverName string
 	fsParams   DispatchFsParams
@@ -68,8 +67,12 @@ func NewDispatchNativeFs(conf *DispatcherConf, uuid string) VolumeDriver {
 	}
 }
 
+func (df *DispatchNativeFs) makeEntryId() string {
+	return fmt.Sprintf("fs-vol-%s", df.rawName)
+}
+
 func (df *DispatchNativeFs) MakeVolumeId() string {
-	return createVolumeId(df.dbSrv.Conf.StableId, df.rawName)
+	return createVolumeId(df.dbSrv.Conf.StableId, df.makeEntryId())
 }
 
 func (df *DispatchNativeFs) ParseRequest(req *csi.CreateVolumeRequest, parser *serialmaps.Parser) error {
@@ -181,12 +184,11 @@ func (df *DispatchNativeFs) InitHandles() error {
 }
 
 func (df *DispatchNativeFs) Create(ctx context.Context) error {
-	entryName := fmt.Sprintf("pvc-%s.json", df.rawName)
-	dbEntry, err := df.dbSrv.dbInstance.CreateEntry(ctx, entryName)
+	dbEntry, err := df.dbSrv.dbInstance.CreateEntry(ctx, df.makeEntryId())
 	if err != nil {
 		return fmt.Errorf("create db entry: %w", err)
 	}
-	df.dbEntry = dbEntry
+	df.dbEntry = voldbwrapper.New(dbEntry)
 
 	err = df.vol.CreateState(ctx, df.size)
 	if err != nil {
@@ -407,8 +409,7 @@ func (df *DispatchNativeFs) Save(ctx context.Context) error {
 		return fmt.Errorf("marshal: %w", err)
 	}
 
-	w := voldbwrapper.New(df.dbEntry)
-	err = w.SetVolumeInfo(ctx, voldbwrapper.VolumeInfo{
+	err = df.dbEntry.SetVolumeInfo(ctx, voldbwrapper.VolumeInfo{
 		VolumeType: "native-fs",
 		Data:       data,
 	})
@@ -419,7 +420,7 @@ func (df *DispatchNativeFs) Save(ctx context.Context) error {
 	return nil
 }
 
-func (ds *SerializedDispatchNativeFs) parse(ctx context.Context, conf *DispatcherConf, dbSrv *parsedServer) (DispatchNativeFs, error) {
+func (ds *SerializedDispatchNativeFs) parse(ctx context.Context, conf *DispatcherConf, dbSrv *parsedServer, dbEntry voldbwrapper.Wrapper) (DispatchNativeFs, error) {
 	result := DispatchNativeFs{
 		conf:       conf,
 		dbSrv:      dbSrv,
@@ -435,11 +436,6 @@ func (ds *SerializedDispatchNativeFs) parse(ctx context.Context, conf *Dispatche
 		return result, fmt.Errorf("server not found: 'id=%s'", ds.FsParams.ServerId)
 	}
 
-	entryName := fmt.Sprintf("pvc-%s.json", ds.RawName)
-	dbEntry, err := result.dbSrv.dbInstance.CreateEntry(ctx, entryName)
-	if err != nil {
-		return result, fmt.Errorf("find db entry: %w", err)
-	}
 	result.dbEntry = dbEntry
 
 	srv := result.fsSrv
