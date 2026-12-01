@@ -21,6 +21,9 @@ func New(tr transport.Transport, sudo bool) *ExecCommands {
 }
 
 func (ec *ExecCommands) File(path string) transport.File {
+	if path[0] != '/' {
+		panic("file path must have absolute path, but got: " + path)
+	}
 	return &file{
 		tr:   ec.tr,
 		ec:   ec,
@@ -30,6 +33,9 @@ func (ec *ExecCommands) File(path string) transport.File {
 }
 
 func (ec *ExecCommands) Dir(path string) transport.Dir {
+	if path[0] != '/' {
+		panic("file path must have absolute path, but got: " + path)
+	}
 	return &dir{
 		tr:   ec.tr,
 		ec:   ec,
@@ -39,6 +45,9 @@ func (ec *ExecCommands) Dir(path string) transport.Dir {
 }
 
 func (ec *ExecCommands) StatFs(ctx context.Context, path string) (*transport.FsSizeInfo, error) {
+	if path[0] != '/' {
+		return nil, fmt.Errorf("file path must have absolute path, but got: %s'", path)
+	}
 	cmd := []string{"stat", "--file-system", "--printf=%S %a %b", path}
 	stdout, err := transport.CheckedRunStdout(ctx, ec.tr, cmd, transport.WithSudo(ec.sudo))
 	if err != nil {
@@ -71,11 +80,17 @@ func (ec *ExecCommands) StatFs(ctx context.Context, path string) (*transport.FsS
 }
 
 func (ec *ExecCommands) MakeSymlink(ctx context.Context, link string, target string) error {
+	if link[0] != '/' {
+		return fmt.Errorf("link path must have absolute path, but got: %s'", link)
+	}
 	cmd := []string{"ln", "--symbolic", "--no-target-directory", target, link}
 	return transport.CheckedRun(ctx, ec.tr, cmd, transport.WithSudo(ec.sudo), transport.WithoutStdout())
 }
 
 func (ec *ExecCommands) MkFifo(ctx context.Context, path string) error {
+	if path[0] != '/' {
+		return fmt.Errorf("file path must have absolute path, but got: %s'", path)
+	}
 	cmd := []string{"mkfifo", path}
 	return transport.CheckedRun(ctx, ec.tr, cmd, transport.WithSudo(ec.sudo), transport.WithoutStdout())
 }

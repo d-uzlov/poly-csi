@@ -24,6 +24,9 @@ func newNativeCommands(tr transport.Transport) *nativeCommands {
 }
 
 func (s *nativeCommands) File(path string) transport.File {
+	if path[0] != '/' {
+		panic("file path must have absolute path, but got: " + path)
+	}
 	return &file{
 		tr:   s.tr,
 		s:    s,
@@ -32,6 +35,9 @@ func (s *nativeCommands) File(path string) transport.File {
 }
 
 func (s *nativeCommands) Dir(path string) transport.Dir {
+	if path[0] != '/' {
+		panic("file path must have absolute path, but got: " + path)
+	}
 	return &dir{
 		tr:   s.tr,
 		s:    s,
@@ -48,6 +54,9 @@ func (s *nativeCommands) StatFs(ctx context.Context, path string) (*transport.Fs
 }
 
 func (s *nativeCommands) MakeSymlink(ctx context.Context, link string, target string) error {
+	if link[0] != '/' {
+		return fmt.Errorf("link path must have absolute path, but got: %s'", link)
+	}
 	finishCh := make(chan struct{})
 	var err error
 	go func() {
@@ -74,6 +83,9 @@ func (s *nativeCommands) makeSymlinkSync(ctx context.Context, link string, targe
 }
 
 func (s *nativeCommands) MkFifo(ctx context.Context, path string) error {
+	if path[0] != '/' {
+		return fmt.Errorf("file path must have absolute path, but got: %s'", path)
+	}
 	finishCh := make(chan struct{})
 	var err error
 	go func() {
