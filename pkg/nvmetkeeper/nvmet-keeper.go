@@ -5,10 +5,12 @@ import (
 	"fmt"
 
 	"meoe.io/poly-csi/pkg/transport"
+	"meoe.io/poly-csi/pkg/utils/nvmet"
 )
 
 type NvmetKeeper struct {
 	tr      transport.Transport
+	snip    nvmet.Snippets
 	useSudo bool
 	str     ConfigStorage
 }
@@ -16,6 +18,7 @@ type NvmetKeeper struct {
 func New(tr transport.Transport, configFolder string, useSudo bool, saveState bool) *NvmetKeeper {
 	return &NvmetKeeper{
 		tr:      tr,
+		snip:    nvmet.NewSnippets(tr),
 		useSudo: useSudo,
 		str:     NewConfigStorage(tr, configFolder, useSudo, saveState),
 	}

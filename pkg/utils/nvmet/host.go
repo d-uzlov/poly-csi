@@ -1,6 +1,7 @@
 package nvmet
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -82,66 +83,66 @@ func (c Host) Validate() error {
 	return nil
 }
 
-func (s Snippets) ListHosts() ([]string, error) {
-	path := "/sys/kernel/config/nvmet/hosts"
-	return s.tr.Cmds().Dir(path).ListFiles(s.ctx)
+type HostSnippets struct {
+	tr   transport.Transport
+	nqn  string
+	conf KernelConfig
 }
 
-func (s Snippets) ListHostAttachments(subsysNqn string) ([]string, error) {
-	path := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s/allowed_hosts", subsysNqn)
-	return s.tr.Cmds().Dir(path).ListFiles(s.ctx)
+func (s Snippets) ListHosts(ctx context.Context) ([]string, error) {
+	return s.conf.At("hosts").ListItems(ctx)
 }
 
-func (s Snippets) ReadHost(hostNqn string) (*Host, error) {
-	cmds := s.tr.Cmds()
+func (s Snippets) Host(hostNqn string) *HostSnippets {
+	return &HostSnippets{
+		tr:   s.tr,
+		nqn:  hostNqn,
+		conf: s.conf.At("hosts").At(hostNqn),
+	}
+}
 
-	path := fmt.Sprintf("/sys/kernel/config/nvmet/hosts/%s", hostNqn)
-	stat, err := cmds.File(path).Stat(s.ctx)
+func (s HostSnippets) CheckDhchap(ctx context.Context) (hasSupport bool, err error) {
+	// debian 12 linux 6.1 doesn't seem to have DH-CHAP enabled by default
+	// debian 13 linux 6.12 and debian 13 linux 6.16 both have this on by default
+	return s.conf.At("dhchap_key").CheckExists(ctx)
+}
+
+func (s HostSnippets) Read(ctx context.Context) (*Host, error) {
+	exists, err := s.conf.CheckExists(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("stat '%s': %w", path, err)
+		return nil, fmt.Errorf("CheckExists: %w", err)
 	}
-	if !stat.ParentExists {
-		return nil, fmt.Errorf("folder /sys/kernel/config/nvmet/hosts does not exist")
-	}
-	if !stat.FileExists {
-		// host does not exist in nvmet
+	if !exists {
 		return nil, nil
 	}
 
-	// debian 12 linux 6.1 doesn't seem to have DH-CHAP enabled by default
-	// debian 13 linux 6.12 and debian 13 linux 6.16 both have this on by default
-	attrPath := fmt.Sprintf("%s/dhchap_key", path)
-	stat, err = cmds.File(attrPath).Stat(s.ctx)
+	hasDhchap, err := s.CheckDhchap(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("stat '%s': %w", attrPath, err)
+		return nil, err
 	}
-	if !stat.FileExists {
-		// this server does not support auth
+	if !hasDhchap {
+		// this server does not support host auth
 		return &Host{
-			Nqn:      hostNqn,
+			Nqn:      s.nqn,
 			NeedAuth: false,
 		}, nil
 	}
 
-	attrPath = fmt.Sprintf("%s/dhchap_key", path)
-	dhChapKey, err := cmds.File(attrPath).ReadString(s.ctx)
+	dhChapKey, err := s.conf.At("dhchap_key").Read(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", attrPath, err)
+		return nil, err
 	}
-	attrPath = fmt.Sprintf("%s/dhchap_ctrl_key", path)
-	dhChapControllerKey, err := cmds.File(attrPath).ReadString(s.ctx)
+	dhChapControllerKey, err := s.conf.At("dhchap_ctrl_key").Read(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", attrPath, err)
+		return nil, err
 	}
-	attrPath = fmt.Sprintf("%s/dhchap_hash", path)
-	hashType, err := cmds.File(attrPath).ReadString(s.ctx)
+	hashType, err := s.conf.At("dhchap_hash").Read(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", attrPath, err)
+		return nil, err
 	}
-	attrPath = fmt.Sprintf("%s/dhchap_dhgroup", path)
-	dhGroup, err := cmds.File(attrPath).ReadString(s.ctx)
+	dhGroup, err := s.conf.At("dhchap_dhgroup").Read(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", attrPath, err)
+		return nil, err
 	}
 	if dhGroup == "null" {
 		dhGroup = ""
@@ -153,7 +154,7 @@ func (s Snippets) ReadHost(hostNqn string) (*Host, error) {
 	}
 
 	return &Host{
-		Nqn:           hostNqn,
+		Nqn:           s.nqn,
 		NeedAuth:      needAuth,
 		HostKey:       dhChapKey,
 		ControllerKey: dhChapControllerKey,
@@ -162,32 +163,32 @@ func (s Snippets) ReadHost(hostNqn string) (*Host, error) {
 	}, nil
 }
 
-func (s Snippets) ConfigureHost(c Host) error {
+func (s HostSnippets) ConfigureHost(ctx context.Context, c Host) error {
+	if s.nqn != c.Nqn {
+		return fmt.Errorf("nqn mismatch: '%s' != '%s'", s.nqn, c.Nqn)
+	}
+
 	err := c.Validate()
 	if err != nil {
 		return fmt.Errorf("validate: %w", err)
 	}
-	path := fmt.Sprintf("/sys/kernel/config/nvmet/hosts/%s", c.Nqn)
-	err = s.tr.SudoCmds().Dir(path).Create(s.ctx, false)
+	err = s.conf.MakeDirectory(ctx)
 	if err != nil {
-		return fmt.Errorf("mkdir %s: %w", path, err)
+		return err
 	}
 	if !c.NeedAuth {
 		return nil
 	}
 
-	// debian 12 linux 6.1 doesn't seem to have DH-CHAP enabled by default
-	// debian 13 linux 6.12 and debian 13 linux 6.16 both have this on by default
-	attrPath := fmt.Sprintf("%s/dhchap_key", path)
-	stat, err := s.tr.Cmds().File(attrPath).Stat(s.ctx)
+	hasDhchap, err := s.CheckDhchap(ctx)
 	if err != nil {
-		return fmt.Errorf("stat '%s': %w", attrPath, err)
+		return err
 	}
-	if !stat.FileExists {
-		return fmt.Errorf("kernel does not support DH-CHAP: missing file %s", attrPath)
+	if !hasDhchap {
+		return fmt.Errorf("kernel does not support DH-CHAP")
 	}
 
-	err = s.WriteAttributes(path, map[string]string{
+	err = s.conf.SetAll(ctx, map[string]string{
 		"dhchap_key":      c.HostKey,
 		"dhchap_ctrl_key": c.ControllerKey,
 		"dhchap_hash":     c.HashType,
@@ -200,30 +201,6 @@ func (s Snippets) ConfigureHost(c Host) error {
 	return nil
 }
 
-func (s Snippets) AllowHost(subsysNqn string, hostNqn string) error {
-	path := fmt.Sprintf("/sys/kernel/config/nvmet/hosts/%s", hostNqn)
-	link := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s/allowed_hosts/%s", subsysNqn, hostNqn)
-	err := transport.EnsureSymlink(s.ctx, s.tr, link, path)
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
-func (s Snippets) DisallowHost(subsysNqn string, hostNqn string) error {
-	subsysHostLink := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s/allowed_hosts/%s", subsysNqn, hostNqn)
-	err := s.tr.SudoCmds().File(subsysHostLink).Remove(s.ctx)
-	if err != nil {
-		return fmt.Errorf("rm '%s': %w", subsysHostLink, err)
-	}
-	return nil
-}
-
-func (s Snippets) DeleteHost(hostNqn string) error {
-	path := fmt.Sprintf("/sys/kernel/config/nvmet/hosts/%s", hostNqn)
-	err := s.tr.SudoCmds().Dir(path).RemoveSafe(s.ctx)
-	if err != nil {
-		return fmt.Errorf("rmdir '%s': %w", path, err)
-	}
-	return nil
+func (s HostSnippets) Delete(ctx context.Context) error {
+	return s.conf.DeleteDir(ctx)
 }

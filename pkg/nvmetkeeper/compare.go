@@ -15,9 +15,7 @@ type hostComparison struct {
 }
 
 func (k *NvmetKeeper) CompareHostState(ctx context.Context, w io.Writer) error {
-	snip := nvmet.NewSnippets(ctx, k.tr, k.useSudo)
-
-	stateHosts, err := snip.ListHosts()
+	stateHosts, err := k.snip.ListHosts(ctx)
 	if err != nil {
 		return fmt.Errorf("list hosts: %w", err)
 	}
@@ -36,7 +34,7 @@ func (k *NvmetKeeper) CompareHostState(ctx context.Context, w io.Writer) error {
 	}
 
 	for _, v := range stateHosts {
-		p, err := snip.ReadHost(v)
+		p, err := k.snip.Host(v).Read(ctx)
 		if err != nil {
 			return fmt.Errorf("read host %s: %w", v, err)
 		}
@@ -105,9 +103,7 @@ type portComparison struct {
 }
 
 func (k *NvmetKeeper) ComparePortState(ctx context.Context, w io.Writer) error {
-	snip := nvmet.NewSnippets(ctx, k.tr, k.useSudo)
-
-	statePorts, err := snip.ListPorts()
+	statePorts, err := k.snip.ListPorts(ctx)
 	if err != nil {
 		return fmt.Errorf("list ports: %w", err)
 	}
@@ -126,7 +122,7 @@ func (k *NvmetKeeper) ComparePortState(ctx context.Context, w io.Writer) error {
 	}
 
 	for _, v := range statePorts {
-		p, err := snip.ReadPort(v)
+		p, err := k.snip.Port(v).Read(ctx)
 		if err != nil {
 			return fmt.Errorf("read port %s: %w", v, err)
 		}
@@ -205,9 +201,7 @@ type linkComparison struct {
 }
 
 func (k *NvmetKeeper) CompareSubsysState(ctx context.Context, w io.Writer) error {
-	snip := nvmet.NewSnippets(ctx, k.tr, k.useSudo)
-
-	stateSubsys, err := snip.ListSubsys()
+	stateSubsys, err := k.snip.ListSubsys(ctx)
 	if err != nil {
 		return fmt.Errorf("list subsystems: %w", err)
 	}
@@ -226,35 +220,36 @@ func (k *NvmetKeeper) CompareSubsysState(ctx context.Context, w io.Writer) error
 	}
 
 	for _, v := range stateSubsys {
-		subsys, err := snip.ReadSubsys(v)
+		subsys := k.snip.Subsys(v)
+		subsysData, err := subsys.Read(ctx)
 		if err != nil {
 			return fmt.Errorf("read subsys %s: %w", v, err)
 		}
-		if subsys == nil {
+		if subsysData == nil {
 			continue
 		}
-		nsIds, err := snip.ListNamespaces(subsys.Nqn)
+		nsIds, err := subsys.ListNamespaces(ctx)
 		if err != nil {
 			return fmt.Errorf("read namespaces for %s: %w", v, err)
 		}
 		var nsList []nvmet.Ns
 		for _, n := range nsIds {
-			ns, err := snip.ReadNamespace(subsys.Nqn, n)
+			ns, err := subsys.Namespace(n).Read(ctx)
 			if err != nil {
-				return fmt.Errorf("read namespace %s/%s", subsys.Nqn, n)
+				return fmt.Errorf("read namespace %s/%s", subsysData.Nqn, n)
 			}
 			if ns == nil {
 				continue
 			}
 			nsList = append(nsList, *ns)
 		}
-		hosts, err := snip.ListHostAttachments(subsys.Nqn)
+		hosts, err := k.snip.Subsys(subsysData.Nqn).ListAttachedHosts(ctx)
 		if err != nil {
 			return fmt.Errorf("read hosts for %s: %w", v, err)
 		}
 		fullSubsys := savedSubsys{
-			subsys:     *subsys,
-			namespaces: nsList,
+			subsys:        *subsysData,
+			namespaces:    nsList,
 			attachedHosts: hosts,
 		}
 		val := combined[v]
@@ -264,12 +259,12 @@ func (k *NvmetKeeper) CompareSubsysState(ctx context.Context, w io.Writer) error
 	}
 
 	// fill subsys-port relationship from ports
-	statePorts, err := snip.ListPorts()
+	statePorts, err := k.snip.ListPorts(ctx)
 	if err != nil {
 		return fmt.Errorf("list ports: %w", err)
 	}
 	for _, p := range statePorts {
-		subsystems, err := snip.ListPortAttachments(p)
+		subsystems, err := k.snip.Port(p).ListSubsystems(ctx)
 		if err != nil {
 			return fmt.Errorf("read port %s attachments: %w", p, err)
 		}

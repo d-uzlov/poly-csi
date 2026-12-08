@@ -3,14 +3,10 @@ package nvmetkeeper
 import (
 	"context"
 	"fmt"
-
-	"meoe.io/poly-csi/pkg/utils/nvmet"
 )
 
 func (k *NvmetKeeper) PortSubsysAttach(ctx context.Context, subsysNqn string, portName string) error {
-	snip := nvmet.NewSnippets(ctx, k.tr, k.useSudo)
-
-	err := snip.AttachSubsysToPort(subsysNqn, portName)
+	err := k.snip.Port(portName).AttachSubsys(ctx, subsysNqn)
 	if err != nil {
 		return fmt.Errorf("AttachNqnToPort: %w", err)
 	}
@@ -23,9 +19,7 @@ func (k *NvmetKeeper) PortSubsysAttach(ctx context.Context, subsysNqn string, po
 }
 
 func (k *NvmetKeeper) PortDetachSubsys(ctx context.Context, subsysNqn string, port string) error {
-	snip := nvmet.NewSnippets(ctx, k.tr, k.useSudo)
-
-	err := snip.DetachNqnFromPort(subsysNqn, port)
+	err := k.snip.Port(port).DetachSubsys(ctx, subsysNqn)
 	if err != nil {
 		return fmt.Errorf("DetachNqnFromPort: %w", err)
 	}
@@ -38,9 +32,7 @@ func (k *NvmetKeeper) PortDetachSubsys(ctx context.Context, subsysNqn string, po
 }
 
 func (k *NvmetKeeper) SubsysAllowHost(ctx context.Context, subsysNqn string, hostNqn string) error {
-	snip := nvmet.NewSnippets(ctx, k.tr, k.useSudo)
-
-	err := snip.AllowHost(subsysNqn, hostNqn)
+	err := k.snip.Subsys(subsysNqn).AllowHost(ctx, hostNqn)
 	if err != nil {
 		return fmt.Errorf("AllowHost: %w", err)
 	}
@@ -53,9 +45,7 @@ func (k *NvmetKeeper) SubsysAllowHost(ctx context.Context, subsysNqn string, hos
 }
 
 func (k *NvmetKeeper) SubsysDisallowHost(ctx context.Context, subsysNqn string, hostNqn string) error {
-	snip := nvmet.NewSnippets(ctx, k.tr, k.useSudo)
-
-	err := snip.DisallowHost(subsysNqn, hostNqn)
+	err := k.snip.Subsys(subsysNqn).DisallowHost(ctx, hostNqn)
 	if err != nil {
 		return fmt.Errorf("DisallowHost: %w", err)
 	}

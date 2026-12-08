@@ -53,18 +53,18 @@ func (sh *share) Publish(ctx context.Context, req blockshare.PublishRequest) (*b
 		return nil, fmt.Errorf("nvmet is not ready")
 	}
 
-	snip := nvmet.NewSnippets(ctx, sh.tr, true)
+	snip := nvmet.NewSnippets(sh.tr)
 
 	hostNqn := sh.Nqn + ":" + req.NodeName
 	hostId := uuid.NewSHA1(uuid.Max, []byte(hostNqn)).String()
 
-	err := snip.ConfigureHost(nvmet.Host{
+	err := snip.Host(hostNqn).ConfigureHost(ctx, nvmet.Host{
 		Nqn: hostNqn,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("configure host: %w", err)
 	}
-	err = snip.AllowHost(sh.Nqn, hostNqn)
+	err = snip.Subsys(sh.Nqn).AllowHost(ctx, hostNqn)
 	if err != nil {
 		return nil, fmt.Errorf("allow host: %w", err)
 	}
@@ -101,9 +101,9 @@ func (sh *share) Unpublish(ctx context.Context, serialized json.RawMessage) erro
 		return fmt.Errorf("parse publish data: %w", err)
 	}
 
-	snip := nvmet.NewSnippets(ctx, sh.tr, true)
+	snip := nvmet.NewSnippets(sh.tr)
 
-	err = snip.DisallowHost(sh.Nqn, pd.HostNqn)
+	err = snip.Subsys(sh.Nqn).DisallowHost(ctx, pd.HostNqn)
 	if err != nil {
 		return fmt.Errorf("disallow host: %w", err)
 	}

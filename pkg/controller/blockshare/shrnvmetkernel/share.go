@@ -51,16 +51,16 @@ func (sh *share) PrepareShare(ctx context.Context) error {
 	if !testReady(ctx, sh.tr) {
 		return fmt.Errorf("nvmet is not ready")
 	}
-	snip := nvmet.NewSnippets(ctx, sh.tr, true)
+	snip := nvmet.NewSnippets(sh.tr)
 
-	err := snip.ConfigureSubsys(nvmet.Subsys{
+	err := snip.Subsys(sh.Nqn).Configure(ctx, nvmet.Subsys{
 		Nqn:          sh.Nqn,
 		AllowAnyHost: false,
 	})
 	if err != nil {
 		return fmt.Errorf("configure subsystem: %w", err)
 	}
-	err = snip.AttachSubsysToPort(sh.Nqn, "1")
+	err = snip.Port("1").AttachSubsys(ctx, sh.Nqn)
 	if err != nil {
 		return fmt.Errorf("attach port: %w", err)
 	}
@@ -68,11 +68,12 @@ func (sh *share) PrepareShare(ctx context.Context) error {
 }
 
 func (sh *share) AttachPath(ctx context.Context, fsPath string, index int) error {
-	snip := nvmet.NewSnippets(ctx, sh.tr, true)
+	snip := nvmet.NewSnippets(sh.tr)
 
-	err := snip.ConfigureNamespace(nvmet.Ns{
+	nsid := fmt.Sprintf("%d", index+1)
+	err := snip.Subsys(sh.Nqn).Namespace(nsid).Configure(ctx, nvmet.Ns{
 		Nqn:        sh.Nqn,
-		Nsid:       fmt.Sprintf("%d", index+1),
+		Nsid:       nsid,
 		DevicePath: fsPath,
 		Enabled:    true,
 	})
@@ -95,17 +96,17 @@ func (sh *share) DeleteShare(ctx context.Context) error {
 		return fmt.Errorf("nvmet is not ready")
 	}
 
-	snip := nvmet.NewSnippets(ctx, sh.tr, true)
+	snip := nvmet.NewSnippets(sh.tr)
 
-	err := snip.DetachNqnFromPort(sh.Nqn, "1")
+	err := snip.Port("1").DetachSubsys(ctx, sh.Nqn)
 	if err != nil {
 		return fmt.Errorf("detach port: %w", err)
 	}
-	err = snip.DeleteNamespace(sh.Nqn, "1")
+	err = snip.Subsys(sh.Nqn).Namespace("1").Delete(ctx)
 	if err != nil {
 		return fmt.Errorf("delete namespace: %w", err)
 	}
-	err = snip.DeleteSubsys(sh.Nqn)
+	err = snip.Subsys(sh.Nqn).Delete(ctx)
 	if err != nil {
 		return fmt.Errorf("delete subsys: %w", err)
 	}

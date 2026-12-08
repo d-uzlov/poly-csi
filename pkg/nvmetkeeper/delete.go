@@ -8,8 +8,8 @@ import (
 )
 
 func (k *NvmetKeeper) PortDelete(ctx context.Context, portName string) error {
-	snip := nvmet.NewSnippets(ctx, k.tr, k.useSudo)
-	err := snip.DeletePort(portName)
+	snip := nvmet.NewSnippets(k.tr)
+	err := snip.Port(portName).Delete(ctx)
 	if err != nil {
 		return fmt.Errorf("delete port: %w", err)
 	}
@@ -21,14 +21,16 @@ func (k *NvmetKeeper) PortDelete(ctx context.Context, portName string) error {
 }
 
 func (k *NvmetKeeper) SubsysDelete(ctx context.Context, subsysNqn string) error {
-	snip := nvmet.NewSnippets(ctx, k.tr, k.useSudo)
+	snip := nvmet.NewSnippets(k.tr)
 
-	hostList, err := snip.ListHostAttachments(subsysNqn)
+	subsys := snip.Subsys(subsysNqn)
+
+	hostList, err := subsys.ListAttachedHosts(ctx)
 	if err != nil {
 		return fmt.Errorf("list namespaces for '%s': %w", subsysNqn, err)
 	}
 	for _, v := range hostList {
-		err = snip.DisallowHost(subsysNqn, v)
+		err = subsys.DisallowHost(ctx, v)
 		if err != nil {
 			return fmt.Errorf("delete host attachment '%s/%s': %w", subsysNqn, v, err)
 		}
@@ -38,12 +40,12 @@ func (k *NvmetKeeper) SubsysDelete(ctx context.Context, subsysNqn string) error 
 		}
 	}
 
-	nsList, err := snip.ListNamespaces(subsysNqn)
+	nsList, err := subsys.ListNamespaces(ctx)
 	if err != nil {
 		return fmt.Errorf("list namespaces for '%s': %w", subsysNqn, err)
 	}
 	for _, v := range nsList {
-		err = snip.DeleteNamespace(subsysNqn, v)
+		err = subsys.Namespace(v).Delete(ctx)
 		if err != nil {
 			return fmt.Errorf("delete namespace '%s/%s': %w", subsysNqn, v, err)
 		}
@@ -53,7 +55,7 @@ func (k *NvmetKeeper) SubsysDelete(ctx context.Context, subsysNqn string) error 
 		}
 	}
 
-	err = snip.DeleteSubsys(subsysNqn)
+	err = subsys.Delete(ctx)
 	if err != nil {
 		return fmt.Errorf("delete subsystem '%s': %w", subsysNqn, err)
 	}

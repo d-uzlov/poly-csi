@@ -1,6 +1,7 @@
 package nvmet
 
 import (
+	"context"
 	"fmt"
 	"strconv"
 
@@ -35,46 +36,48 @@ func (c Port) Validate() error {
 	return nil
 }
 
-func (s Snippets) ListPorts() ([]string, error) {
-	path := "/sys/kernel/config/nvmet/ports/"
-	return s.tr.Cmds().Dir(path).ListFiles(s.ctx)
+func (s Snippets) ListPorts(ctx context.Context) ([]string, error) {
+	return s.conf.At("ports").ListItems(ctx)
 }
 
-func (s Snippets) ReadPort(portName string) (*Port, error) {
-	cmds := s.tr.Cmds()
+type PortSnippets struct {
+	tr   transport.Transport
+	name  string
+	conf KernelConfig
+}
 
-	path := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s", portName)
-	stat, err := s.tr.Cmds().File(path).Stat(s.ctx)
+func (s Snippets) Port(name string) *PortSnippets {
+	return &PortSnippets{
+		tr:   s.tr,
+		name: name,
+		conf: s.conf.At("ports").At(name),
+	}
+}
+
+func (s PortSnippets) Read(ctx context.Context) (*Port, error) {
+	exists, err := s.conf.CheckExists(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("stat '%s': %w", path, err)
+		return nil, fmt.Errorf("CheckExists: %w", err)
 	}
-	if !stat.ParentExists {
-		return nil, fmt.Errorf("folder /sys/kernel/config/nvmet/ports does not exist")
-	}
-	if !stat.FileExists {
-		// port does not exist in nvmet
+	if !exists {
 		return nil, nil
 	}
 
-	attrPath := fmt.Sprintf("%s/addr_adrfam", path)
-	addrFam, err := cmds.File(attrPath).ReadString(s.ctx)
+	addrFam, err := s.conf.At("addr_adrfam").Read(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", attrPath, err)
+		return nil, err
 	}
-	attrPath = fmt.Sprintf("%s/addr_traddr", path)
-	listenAddr, err := cmds.File(attrPath).ReadString(s.ctx)
+	listenAddr, err := s.conf.At("addr_traddr").Read(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", attrPath, err)
+		return nil, err
 	}
-	attrPath = fmt.Sprintf("%s/addr_trsvcid", path)
-	listenPortRaw, err := cmds.File(attrPath).ReadString(s.ctx)
+	listenPortRaw, err := s.conf.At("addr_trsvcid").Read(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", attrPath, err)
+		return nil, err
 	}
-	attrPath = fmt.Sprintf("%s/addr_trtype", path)
-	transportType, err := cmds.File(attrPath).ReadString(s.ctx)
+	transportType, err := s.conf.At("addr_trtype").Read(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("read %s: %w", attrPath, err)
+		return nil, err
 	}
 
 	listenPort, err := strconv.Atoi(string(listenPortRaw))
@@ -83,7 +86,7 @@ func (s Snippets) ReadPort(portName string) (*Port, error) {
 	}
 
 	return &Port{
-		Name:          portName,
+		Name:          s.name,
 		AddressFamily: addrFam,
 		ListenAddr:    listenAddr,
 		ListenPort:    listenPort,
@@ -91,17 +94,16 @@ func (s Snippets) ReadPort(portName string) (*Port, error) {
 	}, nil
 }
 
-func (s Snippets) ConfigurePort(c Port) error {
+func (s PortSnippets) ConfigurePort(ctx context.Context, c Port) error {
 	err := c.Validate()
 	if err != nil {
 		return fmt.Errorf("validate: %w", err)
 	}
-	path := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s", c.Name)
-	err = s.tr.SudoCmds().Dir(path).Create(s.ctx, false)
+	err = s.conf.MakeDirectory(ctx)
 	if err != nil {
-		return fmt.Errorf("mkdir %s: %w", path, err)
+		return err
 	}
-	err = s.WriteAttributes(path, map[string]string{
+	err = s.conf.SetAll(ctx, map[string]string{
 		"addr_adrfam":  c.AddressFamily,
 		"addr_traddr":  c.ListenAddr,
 		"addr_trsvcid": strconv.FormatInt(int64(c.ListenPort), 10),
@@ -114,27 +116,24 @@ func (s Snippets) ConfigurePort(c Port) error {
 	return nil
 }
 
-func (s Snippets) DeletePort(portName string) error {
-	path := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s", portName)
-	return s.tr.SudoCmds().Dir(path).RemoveSafe(s.ctx)
+func (s PortSnippets) Delete(ctx context.Context) error {
+	return s.conf.DeleteDir(ctx)
 }
 
-func (s Snippets) ListPortAttachments(portName string) ([]string, error) {
-	path := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s/subsystems/", portName)
-	return s.tr.Cmds().Dir(path).ListFiles(s.ctx)
+func (s PortSnippets) ListSubsystems(ctx context.Context) ([]string, error) {
+	return s.conf.At("subsystems").ListItems(ctx)
 }
 
-func (s Snippets) AttachSubsysToPort(subsysNqn string, portName string) error {
+func (s PortSnippets) AttachSubsys(ctx context.Context, subsysNqn string) error {
 	path := fmt.Sprintf("/sys/kernel/config/nvmet/subsystems/%s", subsysNqn)
-	link := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s/subsystems/%s", portName, subsysNqn)
-	err := transport.EnsureSymlink(s.ctx, s.tr, link, path)
+	link := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s/subsystems/%s", s.name, subsysNqn)
+	err := transport.EnsureSymlink(ctx, s.tr, link, path)
 	if err != nil {
 		return err
 	}
 	return nil
 }
 
-func (s Snippets) DetachNqnFromPort(subsysNqn string, portName string) error {
-	portsLink := fmt.Sprintf("/sys/kernel/config/nvmet/ports/%s/subsystems/%s", portName, subsysNqn)
-	return s.tr.SudoCmds().File(portsLink).Remove(s.ctx)
+func (s PortSnippets) DetachSubsys(ctx context.Context, subsysNqn string) error {
+	return s.conf.At("subsystems").At(subsysNqn).DeleteFile(ctx)
 }

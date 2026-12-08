@@ -4,65 +4,63 @@ import (
 	"context"
 	"fmt"
 	"io"
-
-	"meoe.io/poly-csi/pkg/utils/nvmet"
 )
 
 func (k *NvmetKeeper) ResetState(ctx context.Context) error {
-	snip := nvmet.NewSnippets(ctx, k.tr, k.useSudo)
-
-	ports, err := snip.ListPorts()
+	ports, err := k.snip.ListPorts(ctx)
 	if err != nil {
 		return fmt.Errorf("list ports: %w", err)
 	}
 
 	for _, v := range ports {
-		attachments, err := snip.ListPortAttachments(v)
+		port := k.snip.Port(v)
+		attachments, err := port.ListSubsystems(ctx)
 		if err != nil {
 			return fmt.Errorf("list port %s subsys attachments: %w", v, err)
 		}
 		for _, a := range attachments {
-			err = snip.DetachNqnFromPort(a, v)
+			err = port.DetachSubsys(ctx, a)
 			if err != nil {
 				return fmt.Errorf("detach '%s' from port '%s': %w", a, v, err)
 			}
 		}
 
-		err = snip.DeletePort(v)
+		err = port.Delete(ctx)
 		if err != nil {
 			return fmt.Errorf("delete port '%s': %w", v, err)
 		}
 	}
 
-	subsystems, err := snip.ListSubsys()
+	subsystems, err := k.snip.ListSubsys(ctx)
 	if err != nil {
 		return fmt.Errorf("list subsystems: %w", err)
 	}
 
 	for _, v := range subsystems {
-		namespaces, err := snip.ListNamespaces(v)
+		subsys := k.snip.Subsys(v)
+		namespaces, err := subsys.ListNamespaces(ctx)
 		if err != nil {
 			return fmt.Errorf("list namespaces: %w", err)
 		}
 		for _, nsid := range namespaces {
-			err = snip.DeleteNamespace(v, nsid)
+			err = subsys.Namespace(nsid).Delete(ctx)
 			if err != nil {
 				return fmt.Errorf("delete namespace '%s/%s': %w", v, nsid, err)
 			}
 		}
 
-		err = snip.DeleteSubsys(v)
+		err = subsys.Delete(ctx)
 		if err != nil {
 			return fmt.Errorf("delete subsys '%s': %w", v, err)
 		}
 	}
 
-	hosts, err := snip.ListHosts()
+	hosts, err := k.snip.ListHosts(ctx)
 	if err != nil {
 		return fmt.Errorf("list hosts: %w", err)
 	}
 	for _, v := range hosts {
-		err = snip.DeleteHost(v)
+		err = k.snip.Host(v).Delete(ctx)
 		if err != nil {
 			return fmt.Errorf("delete subsys '%s': %w", v, err)
 		}
@@ -72,16 +70,16 @@ func (k *NvmetKeeper) ResetState(ctx context.Context) error {
 }
 
 func (k *NvmetKeeper) ShowState(ctx context.Context, w io.Writer) error {
-	snip := nvmet.NewSnippets(ctx, k.tr, k.useSudo)
-
-	ports, err := snip.ListPorts()
+	snip := k.snip
+	ports, err := snip.ListPorts(ctx)
 	if err != nil {
 		return fmt.Errorf("list ports: %w", err)
 	}
 
 	fmt.Fprintf(w, "ports:\n")
 	for _, v := range ports {
-		p, err := snip.ReadPort(v)
+		port := snip.Port(v)
+		p, err := port.Read(ctx)
 		if err != nil {
 			return fmt.Errorf("read port %s: %w", v, err)
 		}
@@ -90,7 +88,7 @@ func (k *NvmetKeeper) ShowState(ctx context.Context, w io.Writer) error {
 		}
 		fmt.Fprintf(w, "  %s: %#v\n", p.Name, p)
 
-		attachments, err := snip.ListPortAttachments(v)
+		attachments, err := port.ListSubsystems(ctx)
 		if err != nil {
 			return fmt.Errorf("list port %s subsys attachments: %w", v, err)
 		}
@@ -103,14 +101,14 @@ func (k *NvmetKeeper) ShowState(ctx context.Context, w io.Writer) error {
 		}
 	}
 
-	hosts, err := snip.ListHosts()
+	hosts, err := snip.ListHosts(ctx)
 	if err != nil {
 		return fmt.Errorf("list hosts: %w", err)
 	}
 
 	fmt.Fprintf(w, "hosts:\n")
 	for _, v := range hosts {
-		p, err := snip.ReadHost(v)
+		p, err := snip.Host(v).Read(ctx)
 		if err != nil {
 			return fmt.Errorf("read host %s: %w", v, err)
 		}
@@ -120,14 +118,15 @@ func (k *NvmetKeeper) ShowState(ctx context.Context, w io.Writer) error {
 		fmt.Fprintf(w, "  %s: auth=%v\n", p.Nqn, p.NeedAuth)
 	}
 
-	subsystems, err := snip.ListSubsys()
+	subsystems, err := snip.ListSubsys(ctx)
 	if err != nil {
 		return fmt.Errorf("list subsystems: %w", err)
 	}
 
 	fmt.Fprintf(w, "subsystems:\n")
 	for _, v := range subsystems {
-		s, err := snip.ReadSubsys(v)
+		subsys := snip.Subsys(v)
+		s, err := subsys.Read(ctx)
 		if err != nil {
 			return fmt.Errorf("read subsys %s: %w", v, err)
 		}
@@ -137,7 +136,7 @@ func (k *NvmetKeeper) ShowState(ctx context.Context, w io.Writer) error {
 		fmt.Fprintf(w, "  subsys %s: \n", s.Nqn)
 		fmt.Fprintf(w, "    properties: allow_any_host=%v, serial=%s, model=%s\n", s.AllowAnyHost, s.Serial, s.Model)
 
-		namespaces, err := snip.ListNamespaces(s.Nqn)
+		namespaces, err := subsys.ListNamespaces(ctx)
 		if err != nil {
 			return fmt.Errorf("list namespaces: %w", err)
 		}
@@ -145,7 +144,7 @@ func (k *NvmetKeeper) ShowState(ctx context.Context, w io.Writer) error {
 		if len(namespaces) != 0 {
 			fmt.Fprintf(w, "    namespaces:\n")
 			for _, nsid := range namespaces {
-				n, err := snip.ReadNamespace(s.Nqn, nsid)
+				n, err := snip.Subsys(s.Nqn).Namespace(nsid).Read(ctx)
 				if err != nil {
 					return fmt.Errorf("read namespace %s: %w", nsid, err)
 				}
@@ -158,7 +157,7 @@ func (k *NvmetKeeper) ShowState(ctx context.Context, w io.Writer) error {
 			fmt.Fprintf(w, "    no namespaces configured\n")
 		}
 
-		subsysHosts, err := snip.ListHostAttachments(s.Nqn)
+		subsysHosts, err := snip.Subsys(s.Nqn).ListAttachedHosts(ctx)
 		if err != nil {
 			return fmt.Errorf("list subsys host: %w", err)
 		}
@@ -174,14 +173,14 @@ func (k *NvmetKeeper) ShowState(ctx context.Context, w io.Writer) error {
 }
 
 func (k *NvmetKeeper) SaveStateToConfig(ctx context.Context) error {
-	snip := nvmet.NewSnippets(ctx, k.tr, k.useSudo)
+	snip := k.snip
 
-	ports, err := snip.ListPorts()
+	ports, err := snip.ListPorts(ctx)
 	if err != nil {
 		return fmt.Errorf("list ports: %w", err)
 	}
 	for _, v := range ports {
-		p, err := snip.ReadPort(v)
+		p, err := snip.Port(v).Read(ctx)
 		if err != nil {
 			return fmt.Errorf("read port %s: %w", v, err)
 		}
@@ -194,12 +193,12 @@ func (k *NvmetKeeper) SaveStateToConfig(ctx context.Context) error {
 		}
 	}
 
-	hosts, err := snip.ListHosts()
+	hosts, err := snip.ListHosts(ctx)
 	if err != nil {
 		return fmt.Errorf("list hosts: %w", err)
 	}
 	for _, v := range hosts {
-		p, err := snip.ReadHost(v)
+		p, err := snip.Host(v).Read(ctx)
 		if err != nil {
 			return fmt.Errorf("read host %s: %w", v, err)
 		}
@@ -212,12 +211,13 @@ func (k *NvmetKeeper) SaveStateToConfig(ctx context.Context) error {
 		}
 	}
 
-	subsystems, err := snip.ListSubsys()
+	subsystems, err := snip.ListSubsys(ctx)
 	if err != nil {
 		return fmt.Errorf("list subsystems: %w", err)
 	}
 	for _, v := range subsystems {
-		s, err := snip.ReadSubsys(v)
+		subsys := snip.Subsys(v)
+		s, err := subsys.Read(ctx)
 		if err != nil {
 			return fmt.Errorf("read subsys %s: %w", v, err)
 		}
@@ -229,12 +229,12 @@ func (k *NvmetKeeper) SaveStateToConfig(ctx context.Context) error {
 			return fmt.Errorf("save subsys %s: %w", s.Nqn, err)
 		}
 
-		namespaces, err := snip.ListNamespaces(s.Nqn)
+		namespaces, err := subsys.ListNamespaces(ctx)
 		if err != nil {
 			return fmt.Errorf("list namespaces: %w", err)
 		}
 		for _, v := range namespaces {
-			n, err := snip.ReadNamespace(s.Nqn, v)
+			n, err := snip.Subsys(s.Nqn).Namespace(v).Read(ctx)
 			if err != nil {
 				return fmt.Errorf("read namespace %s: %w", v, err)
 			}
@@ -247,7 +247,7 @@ func (k *NvmetKeeper) SaveStateToConfig(ctx context.Context) error {
 			}
 		}
 
-		subsysHosts, err := snip.ListHostAttachments(s.Nqn)
+		subsysHosts, err := snip.Subsys(s.Nqn).ListAttachedHosts(ctx)
 		if err != nil {
 			return fmt.Errorf("list subsys host: %w", err)
 		}
@@ -262,7 +262,7 @@ func (k *NvmetKeeper) SaveStateToConfig(ctx context.Context) error {
 	// we can't save attachments when first iterating over ports
 	// because we need subsystems to be created first
 	for _, v := range ports {
-		attachments, err := snip.ListPortAttachments(v)
+		attachments, err := snip.Port(v).ListSubsystems(ctx)
 		if err != nil {
 			return fmt.Errorf("list port %s subsys attachments: %w", v, err)
 		}
