@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
+	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
 	"meoe.io/poly-csi/pkg/transport/localexec"
 	"meoe.io/poly-csi/pkg/utils/nvmet"
@@ -41,6 +42,17 @@ model and serial can be arbitrary strings. When left empty, Linux kernel will se
 
 		localExec := localexec.New(localexec.Config{})
 
+		logLevel := "none"
+		if verbose {
+			logLevel = "debug"
+		}
+		loggerConfig := logs.Config{
+			LogLevel:        logLevel,
+			EchoCommands:    true,
+			ConfirmMicroOps: true,
+		}
+		ctx = logs.NewCtx(ctx, loggerConfig.MakeInstance())
+
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 		var c nvmet.Subsys
@@ -71,6 +83,17 @@ var subsysDeleteCmd = &cobra.Command{
 		defer cancel()
 
 		localExec := localexec.New(localexec.Config{})
+
+		logLevel := "none"
+		if verbose {
+			logLevel = "debug"
+		}
+		loggerConfig := logs.Config{
+			LogLevel:        logLevel,
+			EchoCommands:    true,
+			ConfirmMicroOps: true,
+		}
+		ctx = logs.NewCtx(ctx, loggerConfig.MakeInstance())
 
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)

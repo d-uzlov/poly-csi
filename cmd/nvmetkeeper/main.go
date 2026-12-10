@@ -9,6 +9,7 @@ import (
 
 var (
 	configFolder string
+	verbose      bool
 	useSudo      bool
 )
 
@@ -33,6 +34,7 @@ var rootCmd = &cobra.Command{
 func init() {
 	// flags that should be available to all subcommands
 	rootCmd.PersistentFlags().StringVar(&configFolder, "config-folder", "/etc/nvmet_keeper", "path to config folder")
+	rootCmd.PersistentFlags().BoolVar(&verbose, "verbose", false, "enable verbose logs")
 	// users must invoke nvmet_keeper using sudo instead of requesting per-operation sudo
 	// rootCmd.PersistentFlags().BoolVar(&useSudo, "use-sudo", false, "run commands with sudo")
 
