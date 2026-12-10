@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"slices"
 
 	"meoe.io/poly-csi/pkg/utils/set"
 )
@@ -191,7 +192,7 @@ func (k *NvmetKeeper) ShowState(ctx context.Context, w io.Writer) error {
 				fmt.Fprintf(w, "      %s: enabled=%v, device=%s uuid=%s\n", n.Nsid, n.Enabled, n.DevicePath, n.DeviceUuid)
 			}
 		} else {
-			fmt.Fprintf(w, "    no namespaces configured\n")
+			fmt.Fprintf(w, "    namespaces: []\n")
 		}
 
 		subsysHosts, err := snip.Subsys(s.Nqn).ListAttachedHosts(ctx)
@@ -203,6 +204,10 @@ func (k *NvmetKeeper) ShowState(ctx context.Context, w io.Writer) error {
 			for _, h := range subsysHosts {
 				fmt.Fprintf(w, "      %s\n", h)
 			}
+		} else if s.AllowAnyHost {
+			// fmt.Fprintf(w, "    allowed hosts: any\n")
+		} else {
+			fmt.Fprintf(w, "    allowed hosts: []\n")
 		}
 	}
 
@@ -309,6 +314,94 @@ func (k *NvmetKeeper) SaveStateToConfig(ctx context.Context) error {
 				return fmt.Errorf("save subsys %s attachment to %s: %w", a, v, err)
 			}
 		}
+	}
+
+	return nil
+}
+
+func (k *NvmetKeeper) ShowSubsys(ctx context.Context, nqn string, w io.Writer) error {
+	snip := k.snip
+	ports, err := snip.ListPorts(ctx)
+	if err != nil {
+		return fmt.Errorf("list ports: %w", err)
+	}
+
+	relevantPorts := []string{}
+
+	for _, v := range ports {
+		port := snip.Port(v)
+		p, err := port.Read(ctx)
+		if err != nil {
+			return fmt.Errorf("read port %s: %w", v, err)
+		}
+		if p == nil {
+			return fmt.Errorf("read port %s: not found", v)
+		}
+
+		attachments, err := port.ListSubsystems(ctx)
+		if err != nil {
+			return fmt.Errorf("list port %s subsys attachments: %w", v, err)
+		}
+		if slices.Contains(attachments, nqn) {
+			relevantPorts = append(relevantPorts, v)
+		}
+	}
+
+	subsys := snip.Subsys(nqn)
+	s, err := subsys.Read(ctx)
+	if err != nil {
+		return fmt.Errorf("read subsys data: %w", err)
+	}
+	if s == nil {
+		return fmt.Errorf("subsys does not exist")
+	}
+
+	fmt.Fprintf(w, "  subsys %s: \n", s.Nqn)
+	fmt.Fprintf(w, "    properties: allow_any_host=%v, serial=%s, model=%s\n", s.AllowAnyHost, s.Serial, s.Model)
+
+	namespaces, err := subsys.ListNamespaces(ctx)
+	if err != nil {
+		return fmt.Errorf("list namespaces: %w", err)
+	}
+
+	if len(namespaces) != 0 {
+		fmt.Fprintf(w, "    namespaces:\n")
+		for _, nsid := range namespaces {
+			n, err := snip.Subsys(s.Nqn).Namespace(nsid).Read(ctx)
+			if err != nil {
+				return fmt.Errorf("read namespace %s: %w", nsid, err)
+			}
+			if n == nil {
+				return fmt.Errorf("read namespace %s: not found", nsid)
+			}
+			fmt.Fprintf(w, "      %s: enabled=%v, device=%s uuid=%s\n", n.Nsid, n.Enabled, n.DevicePath, n.DeviceUuid)
+		}
+	} else {
+		fmt.Fprintf(w, "    namespaces: []\n")
+	}
+
+	subsysHosts, err := snip.Subsys(s.Nqn).ListAttachedHosts(ctx)
+	if err != nil {
+		return fmt.Errorf("list subsys host: %w", err)
+	}
+	if len(subsysHosts) != 0 {
+		fmt.Fprintf(w, "    allowed hosts:\n")
+		for _, h := range subsysHosts {
+			fmt.Fprintf(w, "      %s\n", h)
+		}
+	} else if s.AllowAnyHost {
+		fmt.Fprintf(w, "    allowed hosts: any\n")
+	} else {
+		fmt.Fprintf(w, "    allowed hosts: []\n")
+	}
+
+	if len(relevantPorts) != 0 {
+		fmt.Fprintf(w, "    ports:\n")
+		for _, h := range relevantPorts {
+			fmt.Fprintf(w, "      %s\n", h)
+		}
+	} else {
+		fmt.Fprintf(w, "    ports: []\n")
 	}
 
 	return nil

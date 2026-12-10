@@ -26,6 +26,7 @@ func init() {
 	subsysCmd.AddCommand(subsysDetachCmd)
 	subsysCmd.AddCommand(subsysAllowHostCmd)
 	subsysCmd.AddCommand(subsysDisallowHostCmd)
+	subsysCmd.AddCommand(subsysShowCmd)
 }
 
 var subsysCreateCmd = &cobra.Command{
@@ -207,6 +208,30 @@ var subsysDisallowHostCmd = &cobra.Command{
 			return fmt.Errorf("DisallowHost: %w", err)
 		}
 		fmt.Println("disallow subsys", name, "to be accessed by", hostNqn)
+		return nil
+	},
+}
+
+var subsysShowCmd = &cobra.Command{
+	Use:     "show nqn",
+	Short:   "Show detailed info relevant to subsystem",
+	Example: `nvmet_keeper subsys show nqn.2014-08.org.com.example:subsys`,
+	Args:    cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		defer cancel()
+
+		localExec := localexec.New(localexec.Config{})
+
+		saveState := true
+		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
+
+		name := args[0]
+
+		err := k.ShowSubsys(ctx, name, os.Stdout)
+		if err != nil {
+			return fmt.Errorf("ShowSubsys: %w", err)
+		}
 		return nil
 	},
 }
