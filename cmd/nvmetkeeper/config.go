@@ -23,10 +23,11 @@ func init() {
 }
 
 var configSaveMergeCmd = &cobra.Command{
-	Use:     "save-merge",
-	Short:   "read current state of nvmet kernel config and save it as files in config folder, create new config files as needed, keep unused files as is",
-	Example: `There is no "reset-config"-style command. If you want to bulk-reset whole config, consider clearing out the config folder.`,
-	Args:    cobra.NoArgs,
+	Use:               "save-merge",
+	Short:             "read current state of nvmet kernel config and save it as files in config folder, create new config files as needed, keep unused files as is",
+	Example:           `There is no "reset-config"-style command. If you want to bulk-reset whole config, consider clearing out the config folder.`,
+	Args:              cobra.NoArgs,
+	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
@@ -48,9 +49,10 @@ var configSaveMergeCmd = &cobra.Command{
 }
 
 var configRestoreMergeCmd = &cobra.Command{
-	Use:   "restore-merge",
-	Short: "create nvmet objects as described in config, ignore existing objects not listed in config",
-	Args:  cobra.NoArgs,
+	Use:               "restore-merge",
+	Short:             "create nvmet objects as described in config, ignore existing objects not listed in config",
+	Args:              cobra.NoArgs,
+	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()

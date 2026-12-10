@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/spf13/cobra"
@@ -28,6 +30,7 @@ func init() {
 	subsysCmd.AddCommand(subsysDetachCmd)
 	subsysCmd.AddCommand(subsysAllowHostCmd)
 	subsysCmd.AddCommand(subsysDisallowHostCmd)
+	subsysCmd.AddCommand(subsysListCmd)
 	subsysCmd.AddCommand(subsysShowCmd)
 }
 
@@ -38,7 +41,8 @@ var subsysCreateCmd = &cobra.Command{
 nvmet_keeper subsys create '{"nqn":"nqn.2014-08.org.com.example:subsys","model":"","serial":"","allow_any_host":false}'
 model and serial can be arbitrary strings. When left empty, Linux kernel will set model=Linux and generate a unique value for serial
 `,
-	Args: cobra.ExactArgs(1),
+	Args:              cobra.ExactArgs(1),
+	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
@@ -72,6 +76,7 @@ var subsysDeleteCmd = &cobra.Command{
 	Short:   "delete nvmet subsys by nqn",
 	Example: `nvmet_keeper subsys delete nqn.2014-08.org.com.example:subsys`,
 	Args:    cobra.ExactArgs(1),
+	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
@@ -93,15 +98,18 @@ var subsysDeleteCmd = &cobra.Command{
 }
 
 var subsysAttachCmd = &cobra.Command{
-	Use:     "attach nqn port_name",
-	Short:   "Attach subsys to given port",
-	Example: `nvmet_keeper subsys attach nqn.2014-08.org.com.example:subsys 2020`,
-	Args:    cobra.ExactArgs(2),
+	Use:               "attach nqn port_name",
+	Short:             "Attach subsys to given port",
+	Example:           `nvmet_keeper subsys attach nqn.2014-08.org.com.example:subsys 2020`,
+	Args:              cobra.ExactArgs(2),
+	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
 
 		localExec := localexec.New(localexec.Config{})
+
+		ctx = logs.NewCtx(ctx, loggerInstance)
 
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
@@ -119,10 +127,11 @@ var subsysAttachCmd = &cobra.Command{
 }
 
 var subsysDetachCmd = &cobra.Command{
-	Use:     "detach nqn port_name",
-	Short:   "Detach subsys from given port",
-	Example: `nvmet_keeper subsys detach nqn.2014-08.org.com.example:subsys 2020`,
-	Args:    cobra.ExactArgs(2),
+	Use:               "detach nqn port_name",
+	Short:             "Detach subsys from given port",
+	Example:           `nvmet_keeper subsys detach nqn.2014-08.org.com.example:subsys 2020`,
+	Args:              cobra.ExactArgs(2),
+	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
@@ -147,10 +156,11 @@ var subsysDetachCmd = &cobra.Command{
 }
 
 var subsysAllowHostCmd = &cobra.Command{
-	Use:     "allow nqn host_nqn",
-	Short:   "Allow a host to access subsystem",
-	Example: `nvmet_keeper subsys allow nqn.2014-08.org.com.example:subsys nqn.2014-08.org.com.example:machine`,
-	Args:    cobra.ExactArgs(2),
+	Use:               "allow nqn host_nqn",
+	Short:             "Allow a host to access subsystem",
+	Example:           `nvmet_keeper subsys allow nqn.2014-08.org.com.example:subsys nqn.2014-08.org.com.example:machine`,
+	Args:              cobra.ExactArgs(2),
+	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
@@ -175,10 +185,11 @@ var subsysAllowHostCmd = &cobra.Command{
 }
 
 var subsysDisallowHostCmd = &cobra.Command{
-	Use:     "disallow nqn host_nqn",
-	Short:   "Disallow a host to access subsystem",
-	Example: `nvmet_keeper subsys disallow nqn.2014-08.org.com.example:subsys nqn.2014-08.org.com.example:machine`,
-	Args:    cobra.ExactArgs(2),
+	Use:               "disallow nqn host_nqn",
+	Short:             "Disallow a host to access subsystem",
+	Example:           `nvmet_keeper subsys disallow nqn.2014-08.org.com.example:subsys nqn.2014-08.org.com.example:machine`,
+	Args:              cobra.ExactArgs(2),
+	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
@@ -202,11 +213,66 @@ var subsysDisallowHostCmd = &cobra.Command{
 	},
 }
 
+func listSubsys(cmd *cobra.Command, args []string, toComplete string) ([]string, cobra.ShellCompDirective) {
+	if len(args) != 0 {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+
+	localExec := localexec.New(localexec.Config{})
+
+	ctx = logs.NewCtx(ctx, loggerInstance)
+
+	snip := nvmet.NewSnippets(localExec)
+
+	subsysList, err := snip.ListSubsys(ctx)
+	if err != nil {
+		return nil, cobra.ShellCompDirectiveError
+	}
+	result := []string{}
+	for _, v := range subsysList {
+		if strings.HasPrefix(v, toComplete) {
+			result = append(result, v)
+		}
+	}
+	return result, cobra.ShellCompDirectiveNoFileComp
+}
+
+var subsysListCmd = &cobra.Command{
+	Use:               "list",
+	Short:             "Print existing subsystems on separate lines",
+	Example:           `nvmet_keeper subsys list`,
+	Args:              cobra.ExactArgs(0),
+	ValidArgsFunction: cobra.NoFileCompletions,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		defer cancel()
+
+		localExec := localexec.New(localexec.Config{})
+
+		ctx = logs.NewCtx(ctx, loggerInstance)
+
+		snip := nvmet.NewSnippets(localExec)
+
+		subsysList, err := snip.ListSubsys(ctx)
+		if err != nil {
+			return err
+		}
+		for _, v := range subsysList {
+			fmt.Fprint(os.Stderr, v)
+		}
+		return nil
+	},
+}
+
 var subsysShowCmd = &cobra.Command{
-	Use:     "show nqn",
-	Short:   "Show detailed info relevant to subsystem",
-	Example: `nvmet_keeper subsys show nqn.2014-08.org.com.example:subsys`,
-	Args:    cobra.ExactArgs(1),
+	Use:               "show nqn",
+	Short:             "Show detailed info relevant to subsystem",
+	Example:           `nvmet_keeper subsys show nqn.2014-08.org.com.example:subsys`,
+	Args:              cobra.ExactArgs(1),
+	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()

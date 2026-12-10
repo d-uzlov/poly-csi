@@ -25,10 +25,11 @@ func init() {
 }
 
 var compareHostCmd = &cobra.Command{
-	Use:     "host",
-	Aliases: []string{"hosts"},
-	Short:   "Compare current nvmet state with values saved in config",
-	Args:    cobra.ExactArgs(0),
+	Use:               "host",
+	Aliases:           []string{"hosts"},
+	Short:             "Compare current nvmet state with values saved in config",
+	Args:              cobra.ExactArgs(0),
+	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
@@ -50,10 +51,11 @@ var compareHostCmd = &cobra.Command{
 }
 
 var comparePortCmd = &cobra.Command{
-	Use:     "port",
-	Aliases: []string{"ports"},
-	Short:   "Compare current nvmet state with values saved in config",
-	Args:    cobra.ExactArgs(0),
+	Use:               "port",
+	Aliases:           []string{"ports"},
+	Short:             "Compare current nvmet state with values saved in config",
+	Args:              cobra.ExactArgs(0),
+	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
@@ -75,10 +77,11 @@ var comparePortCmd = &cobra.Command{
 }
 
 var compareSubsysCmd = &cobra.Command{
-	Use:     "subsys",
-	Aliases: []string{"subsystems"},
-	Short:   "Compare current nvmet state with values saved in config",
-	Args:    cobra.ExactArgs(0),
+	Use:               "subsys",
+	Aliases:           []string{"subsystems"},
+	Short:             "Compare current nvmet state with values saved in config",
+	Args:              cobra.ExactArgs(0),
+	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
@@ -100,9 +103,10 @@ var compareSubsysCmd = &cobra.Command{
 }
 
 var compareAllCmd = &cobra.Command{
-	Use:   "all",
-	Short: "Compare current nvmet state with values saved in config",
-	Args:  cobra.ExactArgs(0),
+	Use:               "all",
+	Short:             "Compare current nvmet state with values saved in config",
+	Args:              cobra.ExactArgs(0),
+	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()

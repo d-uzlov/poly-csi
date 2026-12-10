@@ -25,9 +25,10 @@ func init() {
 }
 
 var stateShowCmd = &cobra.Command{
-	Use:   "show",
-	Short: "Create nvmet state with given configuration. If requested state already exists, check that existing config matches requested one",
-	Args:  cobra.ExactArgs(0),
+	Use:               "show",
+	Short:             "Create nvmet state with given configuration. If requested state already exists, check that existing config matches requested one",
+	Args:              cobra.ExactArgs(0),
+	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
@@ -47,9 +48,10 @@ var stateShowCmd = &cobra.Command{
 }
 
 var stateResetAllCmd = &cobra.Command{
-	Use:   "reset-all",
-	Short: "Reset all nvmet state. Does not touch config on disk",
-	Args:  cobra.ExactArgs(0),
+	Use:               "reset-all",
+	Short:             "Reset all nvmet state. Does not touch config on disk",
+	Args:              cobra.ExactArgs(0),
+	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
@@ -70,9 +72,10 @@ var stateResetAllCmd = &cobra.Command{
 }
 
 var stateDeleteUnusedHostsCmd = &cobra.Command{
-	Use:   "delete-unused-hosts",
-	Short: "Delete hosts that are not attached to any subsystem",
-	Args:  cobra.ExactArgs(0),
+	Use:               "delete-unused-hosts",
+	Short:             "Delete hosts that are not attached to any subsystem",
+	Args:              cobra.ExactArgs(0),
+	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()

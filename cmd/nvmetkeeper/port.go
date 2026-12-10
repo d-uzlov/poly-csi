@@ -25,9 +25,10 @@ func init() {
 }
 
 var portCreateCmd = &cobra.Command{
-	Use:   "create <port_json>",
-	Short: "Create nvmet port with given configuration. If requested port already exists, check that existing config matches requested one",
-	Args:  cobra.ExactArgs(1),
+	Use:               "create <port_json>",
+	Short:             "Create nvmet port with given configuration. If requested port already exists, check that existing config matches requested one",
+	Args:              cobra.ExactArgs(1),
+	ValidArgsFunction: cobra.NoFileCompletions,
 	Example: `
 nvmet_keeper port create '{"name":"2020","address_family":"ipv4","listen_addr":"0.0.0.0","listen_port":2020,"type":"tcp"}'
 
@@ -66,10 +67,11 @@ type can theoretically be any NVMe transport type value supported by Linux, but 
 }
 
 var portDeleteCmd = &cobra.Command{
-	Use:     "delete <port_name>",
-	Short:   "delete nvmet port by name",
-	Example: `nvmet_keeper port delete 2020`,
-	Args:    cobra.ExactArgs(1),
+	Use:               "delete <port_name>",
+	Short:             "delete nvmet port by name",
+	Example:           `nvmet_keeper port delete 2020`,
+	Args:              cobra.ExactArgs(1),
+	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 		defer cancel()
