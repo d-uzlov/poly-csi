@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"io"
+
+	"meoe.io/poly-csi/pkg/utils/set"
 )
 
 func (k *NvmetKeeper) ResetState(ctx context.Context) error {
@@ -66,6 +68,41 @@ func (k *NvmetKeeper) ResetState(ctx context.Context) error {
 		}
 	}
 
+	return nil
+}
+
+func (k *NvmetKeeper) DeleteUnusedHosts(ctx context.Context) error {
+	hostsList, err := k.snip.ListHosts(ctx)
+	if err != nil {
+		return fmt.Errorf("list hosts: %w", err)
+	}
+	hosts := set.Set[string]{}
+	for _, v := range hostsList {
+		hosts.Add(v)
+	}
+
+	subsystems, err := k.snip.ListSubsys(ctx)
+	if err != nil {
+		return fmt.Errorf("list subsystems: %w", err)
+	}
+
+	for _, v := range subsystems {
+		subsys := k.snip.Subsys(v)
+		subsysHosts, err := subsys.ListAttachedHosts(ctx)
+		if err != nil {
+			return fmt.Errorf("list allowed hosts: %w", err)
+		}
+		for _, v := range subsysHosts {
+			hosts.Remove(v)
+		}
+	}
+
+	for v := range hosts {
+		err = k.snip.Host(v).Delete(ctx)
+		if err != nil {
+			return fmt.Errorf("delete host '%s': %w", v, err)
+		}
+	}
 	return nil
 }
 

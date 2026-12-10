@@ -20,6 +20,7 @@ var stateCmd = &cobra.Command{
 func init() {
 	stateCmd.AddCommand(stateShowCmd)
 	stateCmd.AddCommand(stateResetAllCmd)
+	stateCmd.AddCommand(stateDeleteUnusedHostsCmd)
 }
 
 var stateShowCmd = &cobra.Command{
@@ -63,6 +64,27 @@ var stateResetAllCmd = &cobra.Command{
 			return fmt.Errorf("ResetState: %w", err)
 		}
 		fmt.Println("reset successful")
+		return nil
+	},
+}
+
+var stateDeleteUnusedHostsCmd = &cobra.Command{
+	Use:   "delete-unused-hosts",
+	Short: "Delete hosts that are not attached to any subsystem",
+	Args:  cobra.ExactArgs(0),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+		defer cancel()
+
+		localExec := localexec.New(localexec.Config{})
+
+		saveState := true
+		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
+		err := k.DeleteUnusedHosts(ctx)
+		if err != nil {
+			return fmt.Errorf("DeleteUnusedHosts: %w", err)
+		}
+		fmt.Println("cleanup successful")
 		return nil
 	},
 }
