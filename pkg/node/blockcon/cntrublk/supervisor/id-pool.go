@@ -3,11 +3,13 @@ package supervisor
 import (
 	"fmt"
 	"sync"
+
+	"meoe.io/poly-csi/pkg/utils/set"
 )
 
 type IdPool struct {
 	mut      sync.Mutex
-	inUse    Set[int]
+	inUse    set.Set[int]
 	min, max int
 
 	next     int
@@ -16,7 +18,7 @@ type IdPool struct {
 
 func NewIdPool(min, max int) *IdPool {
 	return &IdPool{
-		inUse:    Set[int]{},
+		inUse:    set.Set[int]{},
 		min:      min,
 		max:      max,
 		next:     min,

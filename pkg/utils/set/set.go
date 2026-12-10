@@ -1,4 +1,4 @@
-package supervisor
+package set
 
 type Set[T comparable] map[T]struct{}
 
