@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
+	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
 	"meoe.io/poly-csi/pkg/transport/localexec"
 	"meoe.io/poly-csi/pkg/utils/nvmet"
@@ -42,6 +43,8 @@ type can theoretically be any NVMe transport type value supported by Linux, but 
 
 		localExec := localexec.New(localexec.Config{})
 
+		ctx = logs.NewCtx(ctx, loggerInstance)
+
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 		var c nvmet.Port
@@ -72,6 +75,8 @@ var portDeleteCmd = &cobra.Command{
 		defer cancel()
 
 		localExec := localexec.New(localexec.Config{})
+
+		ctx = logs.NewCtx(ctx, loggerInstance)
 
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)

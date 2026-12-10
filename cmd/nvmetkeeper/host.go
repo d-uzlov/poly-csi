@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
+	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
 	"meoe.io/poly-csi/pkg/transport/localexec"
 	"meoe.io/poly-csi/pkg/utils/nvmet"
@@ -50,6 +51,8 @@ When need_auth=true, all host_key, controller_key, hash_type, dh_group must be s
 		defer cancel()
 
 		localExec := localexec.New(localexec.Config{})
+
+		ctx = logs.NewCtx(ctx, loggerInstance)
 
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)

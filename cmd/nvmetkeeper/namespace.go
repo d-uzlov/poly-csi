@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
+	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
 	"meoe.io/poly-csi/pkg/transport/localexec"
 	"meoe.io/poly-csi/pkg/utils/nvmet"
@@ -41,6 +42,8 @@ nvmet_keeper namespace create '{"nqn":"nqn.2014-08.org.com.example:subsys","nsid
 		defer cancel()
 
 		localExec := localexec.New(localexec.Config{})
+
+		ctx = logs.NewCtx(ctx, loggerInstance)
 
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)

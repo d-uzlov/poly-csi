@@ -8,6 +8,7 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
+	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
 	"meoe.io/poly-csi/pkg/transport/localexec"
 )
@@ -33,8 +34,7 @@ var stateShowCmd = &cobra.Command{
 
 		localExec := localexec.New(localexec.Config{})
 
-		// var b bytes.Buffer
-		// w := bufio.NewWriter(&b)
+		ctx = logs.NewCtx(ctx, loggerInstance)
 
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
@@ -42,7 +42,6 @@ var stateShowCmd = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("ShowState: %w", err)
 		}
-		// fmt.Print(b.String())
 		return nil
 	},
 }
@@ -56,6 +55,8 @@ var stateResetAllCmd = &cobra.Command{
 		defer cancel()
 
 		localExec := localexec.New(localexec.Config{})
+
+		ctx = logs.NewCtx(ctx, loggerInstance)
 
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
@@ -77,6 +78,8 @@ var stateDeleteUnusedHostsCmd = &cobra.Command{
 		defer cancel()
 
 		localExec := localexec.New(localexec.Config{})
+
+		ctx = logs.NewCtx(ctx, loggerInstance)
 
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)

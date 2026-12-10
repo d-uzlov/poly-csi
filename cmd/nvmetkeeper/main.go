@@ -5,13 +5,15 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
+	"meoe.io/poly-csi/pkg/logs"
 )
 
 var (
-	configFolder string
-	force        bool
-	verbose      bool
-	useSudo      bool
+	configFolder   string
+	force          bool
+	verbose        bool
+	useSudo        bool
+	loggerInstance *logs.Instance
 )
 
 func main() {
@@ -38,6 +40,16 @@ func init() {
 	rootCmd.PersistentFlags().BoolVar(&verbose, "verbose", false, "enable verbose logs")
 	// users must invoke nvmet_keeper using sudo instead of requesting per-operation sudo
 	// rootCmd.PersistentFlags().BoolVar(&useSudo, "use-sudo", false, "run commands with sudo")
+
+	logLevel := "none"
+	if verbose {
+		logLevel = "debug"
+	}
+	loggerInstance = logs.Config{
+		LogLevel:        logLevel,
+		EchoCommands:    true,
+		ConfirmMicroOps: true,
+	}.MakeInstance()
 
 	rootCmd.AddCommand(portCmd)
 	rootCmd.AddCommand(subsysCmd)

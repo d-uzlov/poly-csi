@@ -33,6 +33,8 @@ var configSaveMergeCmd = &cobra.Command{
 
 		localExec := localexec.New(localexec.Config{})
 
+		ctx = logs.NewCtx(ctx, loggerInstance)
+
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 
@@ -55,16 +57,7 @@ var configRestoreMergeCmd = &cobra.Command{
 
 		localExec := localexec.New(localexec.Config{})
 
-		logLevel := "none"
-		if verbose {
-			logLevel = "debug"
-		}
-		loggerConfig := logs.Config{
-			LogLevel:        logLevel,
-			EchoCommands:    true,
-			ConfirmMicroOps: true,
-		}
-		ctx = logs.NewCtx(ctx, loggerConfig.MakeInstance())
+		ctx = logs.NewCtx(ctx, loggerInstance)
 
 		saveState := false
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)

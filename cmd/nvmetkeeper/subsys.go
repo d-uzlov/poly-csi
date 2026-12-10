@@ -45,16 +45,7 @@ model and serial can be arbitrary strings. When left empty, Linux kernel will se
 
 		localExec := localexec.New(localexec.Config{})
 
-		logLevel := "none"
-		if verbose {
-			logLevel = "debug"
-		}
-		loggerConfig := logs.Config{
-			LogLevel:        logLevel,
-			EchoCommands:    true,
-			ConfirmMicroOps: true,
-		}
-		ctx = logs.NewCtx(ctx, loggerConfig.MakeInstance())
+		ctx = logs.NewCtx(ctx, loggerInstance)
 
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
@@ -87,16 +78,7 @@ var subsysDeleteCmd = &cobra.Command{
 
 		localExec := localexec.New(localexec.Config{})
 
-		logLevel := "none"
-		if verbose {
-			logLevel = "debug"
-		}
-		loggerConfig := logs.Config{
-			LogLevel:        logLevel,
-			EchoCommands:    true,
-			ConfirmMicroOps: true,
-		}
-		ctx = logs.NewCtx(ctx, loggerConfig.MakeInstance())
+		ctx = logs.NewCtx(ctx, loggerInstance)
 
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
@@ -147,6 +129,8 @@ var subsysDetachCmd = &cobra.Command{
 
 		localExec := localexec.New(localexec.Config{})
 
+		ctx = logs.NewCtx(ctx, loggerInstance)
+
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 
@@ -172,6 +156,8 @@ var subsysAllowHostCmd = &cobra.Command{
 		defer cancel()
 
 		localExec := localexec.New(localexec.Config{})
+
+		ctx = logs.NewCtx(ctx, loggerInstance)
 
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
@@ -199,6 +185,8 @@ var subsysDisallowHostCmd = &cobra.Command{
 
 		localExec := localexec.New(localexec.Config{})
 
+		ctx = logs.NewCtx(ctx, loggerInstance)
+
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 
@@ -224,6 +212,8 @@ var subsysShowCmd = &cobra.Command{
 		defer cancel()
 
 		localExec := localexec.New(localexec.Config{})
+
+		ctx = logs.NewCtx(ctx, loggerInstance)
 
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
