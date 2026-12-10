@@ -20,6 +20,8 @@ var subsysCmd = &cobra.Command{
 }
 
 func init() {
+	subsysDeleteCmd.PersistentFlags().BoolVar(&force, "force", false, "delete even if still used")
+
 	subsysCmd.AddCommand(subsysCreateCmd)
 	subsysCmd.AddCommand(subsysDeleteCmd)
 	subsysCmd.AddCommand(subsysAttachCmd)
@@ -99,7 +101,7 @@ var subsysDeleteCmd = &cobra.Command{
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 		name := args[0]
-		err := k.SubsysDelete(ctx, name)
+		err := k.SubsysDelete(ctx, name, force)
 		if err != nil {
 			return fmt.Errorf("DeleteSubsys: %w", err)
 		}

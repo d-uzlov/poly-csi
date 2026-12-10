@@ -3,6 +3,7 @@ package nvmetkeeper
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"meoe.io/poly-csi/pkg/utils/nvmet"
 )
@@ -20,8 +21,47 @@ func (k *NvmetKeeper) PortDelete(ctx context.Context, portName string) error {
 	return nil
 }
 
-func (k *NvmetKeeper) SubsysDelete(ctx context.Context, subsysNqn string) error {
+func (k *NvmetKeeper) SubsysDelete(ctx context.Context, subsysNqn string, force bool) error {
 	snip := nvmet.NewSnippets(k.tr)
+
+	ports, err := snip.ListPorts(ctx)
+	if err != nil {
+		return fmt.Errorf("list ports: %w", err)
+	}
+
+	relevantPorts := []string{}
+
+	for _, v := range ports {
+		port := snip.Port(v)
+		p, err := port.Read(ctx)
+		if err != nil {
+			return fmt.Errorf("read port %s: %w", v, err)
+		}
+		if p == nil {
+			return fmt.Errorf("read port %s: not found", v)
+		}
+
+		attachments, err := port.ListSubsystems(ctx)
+		if err != nil {
+			return fmt.Errorf("list port %s subsys attachments: %w", v, err)
+		}
+		if slices.Contains(attachments, subsysNqn) {
+			relevantPorts = append(relevantPorts, v)
+		}
+	}
+
+	if len(relevantPorts) != 0 {
+		if !force {
+			return fmt.Errorf("subsystem '%s' is still attached to ports: %v", subsysNqn, relevantPorts)
+		}
+
+		for _, p := range relevantPorts {
+			err = snip.Port(p).DetachSubsys(ctx, subsysNqn)
+			if err != nil {
+				return fmt.Errorf("detach from port '%s': %w", p, err)
+			}
+		}
+	}
 
 	subsys := snip.Subsys(subsysNqn)
 

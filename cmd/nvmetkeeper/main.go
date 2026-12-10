@@ -9,6 +9,7 @@ import (
 
 var (
 	configFolder string
+	force        bool
 	verbose      bool
 	useSudo      bool
 )
