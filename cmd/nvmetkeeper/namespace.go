@@ -1,16 +1,11 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"os/signal"
-	"syscall"
 
 	"github.com/spf13/cobra"
-	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
-	"meoe.io/poly-csi/pkg/transport/localexec"
 	"meoe.io/poly-csi/pkg/utils/nvmet"
 )
 
@@ -39,13 +34,6 @@ nvmet_keeper namespace create '{"nqn":"nqn.2014-08.org.com.example:subsys","nsid
 	Args:              cobra.ExactArgs(1),
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 		var c nvmet.Ns
@@ -57,7 +45,7 @@ nvmet_keeper namespace create '{"nqn":"nqn.2014-08.org.com.example:subsys","nsid
 		if err != nil {
 			return fmt.Errorf("input validation: %w", err)
 		}
-		err = k.NamespaceCreate(ctx, c)
+		err = k.NamespaceCreate(programCtx, c)
 		if err != nil {
 			return fmt.Errorf("CreateNamespace: %w", err)
 		}

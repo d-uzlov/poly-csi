@@ -1,15 +1,10 @@
 package main
 
 import (
-	"context"
 	"fmt"
-	"os/signal"
-	"syscall"
 
 	"github.com/spf13/cobra"
-	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
-	"meoe.io/poly-csi/pkg/transport/localexec"
 )
 
 var configCmd = &cobra.Command{
@@ -29,17 +24,10 @@ var configSaveMergeCmd = &cobra.Command{
 	Args:              cobra.NoArgs,
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 
-		err := k.SaveStateToConfig(ctx)
+		err := k.SaveStateToConfig(programCtx)
 		if err != nil {
 			return fmt.Errorf("SaveStateToConfig: %w", err)
 		}
@@ -54,17 +42,10 @@ var configRestoreMergeCmd = &cobra.Command{
 	Args:              cobra.NoArgs,
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := false
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 
-		err := k.RestoreConfig(ctx)
+		err := k.RestoreConfig(programCtx)
 		if err != nil {
 			return fmt.Errorf("RestoreConfig: %w", err)
 		}

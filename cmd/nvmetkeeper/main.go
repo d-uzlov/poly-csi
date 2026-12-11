@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"github.com/spf13/cobra"
 	"meoe.io/poly-csi/pkg/logs"
+	"meoe.io/poly-csi/pkg/transport/localexec"
 )
 
 var (
@@ -14,9 +18,16 @@ var (
 	verbose        bool
 	useSudo        bool
 	loggerInstance *logs.Instance
+
+	localExec  = localexec.New(localexec.Config{})
+	programCtx context.Context
 )
 
 func main() {
+	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer cancel()
+	programCtx = logs.NewCtx(ctx, loggerInstance)
+
 	if err := rootCmd.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

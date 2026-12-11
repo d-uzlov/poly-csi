@@ -1,16 +1,11 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"os"
-	"os/signal"
-	"syscall"
 
 	"github.com/spf13/cobra"
-	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
-	"meoe.io/poly-csi/pkg/transport/localexec"
 )
 
 var stateCmd = &cobra.Command{
@@ -30,16 +25,9 @@ var stateShowCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(0),
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
-		err := k.ShowState(ctx, os.Stdout)
+		err := k.ShowState(programCtx, os.Stdout)
 		if err != nil {
 			return fmt.Errorf("ShowState: %w", err)
 		}
@@ -53,16 +41,9 @@ var stateResetAllCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(0),
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
-		err := k.ResetState(ctx)
+		err := k.ResetState(programCtx)
 		if err != nil {
 			return fmt.Errorf("ResetState: %w", err)
 		}
@@ -77,16 +58,9 @@ var stateDeleteUnusedHostsCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(0),
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
-		err := k.DeleteUnusedHosts(ctx)
+		err := k.DeleteUnusedHosts(programCtx)
 		if err != nil {
 			return fmt.Errorf("DeleteUnusedHosts: %w", err)
 		}

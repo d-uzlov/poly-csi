@@ -1,16 +1,11 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"os/signal"
-	"syscall"
 
 	"github.com/spf13/cobra"
-	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
-	"meoe.io/poly-csi/pkg/transport/localexec"
 	"meoe.io/poly-csi/pkg/utils/nvmet"
 )
 
@@ -39,13 +34,6 @@ Since you can't give ports readable names, the most reasonable usage is to make 
 type can theoretically be any NVMe transport type value supported by Linux, but only tcp is tested.
 `,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 		var c nvmet.Port
@@ -57,7 +45,7 @@ type can theoretically be any NVMe transport type value supported by Linux, but 
 		if err != nil {
 			return fmt.Errorf("input validation: %w", err)
 		}
-		err = k.PortCreate(ctx, c)
+		err = k.PortCreate(programCtx, c)
 		if err != nil {
 			return fmt.Errorf("CreatePort: %w", err)
 		}
@@ -73,17 +61,10 @@ var portDeleteCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(1),
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 		name := args[0]
-		err := k.PortDelete(ctx, name)
+		err := k.PortDelete(programCtx, name)
 		if err != nil {
 			return fmt.Errorf("DeletePort: %w", err)
 		}

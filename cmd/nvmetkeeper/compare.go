@@ -1,15 +1,11 @@
 package main
 
 import (
-	"context"
 	"fmt"
 	"os"
-	"os/signal"
-	"syscall"
 
 	"github.com/spf13/cobra"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
-	"meoe.io/poly-csi/pkg/transport/localexec"
 )
 
 var compareCmd = &cobra.Command{
@@ -31,21 +27,12 @@ var compareHostCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(0),
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		// var b bytes.Buffer
-		// w := bufio.NewWriter(&b)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
-		err := k.CompareHostState(ctx, os.Stdout)
+		err := k.CompareHostState(programCtx, os.Stdout)
 		if err != nil {
 			return fmt.Errorf("CompareHostState: %w", err)
 		}
-		// fmt.Print(b.String())
 		return nil
 	},
 }
@@ -57,21 +44,12 @@ var comparePortCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(0),
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		// var b bytes.Buffer
-		// w := bufio.NewWriter(&b)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
-		err := k.ComparePortState(ctx, os.Stdout)
+		err := k.ComparePortState(programCtx, os.Stdout)
 		if err != nil {
 			return fmt.Errorf("ComparePortState: %w", err)
 		}
-		// fmt.Print(b.String())
 		return nil
 	},
 }
@@ -83,21 +61,12 @@ var compareSubsysCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(0),
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		// var b bytes.Buffer
-		// w := bufio.NewWriter(&b)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
-		err := k.CompareSubsysState(ctx, os.Stdout)
+		err := k.CompareSubsysState(programCtx, os.Stdout)
 		if err != nil {
 			return fmt.Errorf("CompareSubsysState: %w", err)
 		}
-		// fmt.Print(b.String())
 		return nil
 	},
 }
@@ -108,29 +77,20 @@ var compareAllCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(0),
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		// var b bytes.Buffer
-		// w := bufio.NewWriter(&b)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
-		err := k.ComparePortState(ctx, os.Stdout)
+		err := k.ComparePortState(programCtx, os.Stdout)
 		if err != nil {
 			return fmt.Errorf("ComparePortState: %w", err)
 		}
-		err = k.CompareHostState(ctx, os.Stdout)
+		err = k.CompareHostState(programCtx, os.Stdout)
 		if err != nil {
 			return fmt.Errorf("CompareHostState: %w", err)
 		}
-		err = k.CompareSubsysState(ctx, os.Stdout)
+		err = k.CompareSubsysState(programCtx, os.Stdout)
 		if err != nil {
 			return fmt.Errorf("CompareSubsysState: %w", err)
 		}
-		// fmt.Print(b.String())
 		return nil
 	},
 }

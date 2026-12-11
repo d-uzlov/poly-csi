@@ -1,18 +1,13 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/signal"
 	"strings"
-	"syscall"
 
 	"github.com/spf13/cobra"
-	"meoe.io/poly-csi/pkg/logs"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
-	"meoe.io/poly-csi/pkg/transport/localexec"
 	"meoe.io/poly-csi/pkg/utils/nvmet"
 )
 
@@ -44,13 +39,6 @@ model and serial can be arbitrary strings. When left empty, Linux kernel will se
 	Args:              cobra.ExactArgs(1),
 	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 		var c nvmet.Subsys
@@ -62,7 +50,7 @@ model and serial can be arbitrary strings. When left empty, Linux kernel will se
 		if err != nil {
 			return fmt.Errorf("input validation: %w", err)
 		}
-		err = k.SubsysCreate(ctx, c)
+		err = k.SubsysCreate(programCtx, c)
 		if err != nil {
 			return fmt.Errorf("CreateSubsys: %w", err)
 		}
@@ -78,17 +66,10 @@ var subsysDeleteCmd = &cobra.Command{
 	Args:    cobra.ExactArgs(1),
 	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 		name := args[0]
-		err := k.SubsysDelete(ctx, name, force)
+		err := k.SubsysDelete(programCtx, name, force)
 		if err != nil {
 			return fmt.Errorf("DeleteSubsys: %w", err)
 		}
@@ -104,20 +85,13 @@ var subsysAttachCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(2),
 	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 
 		name := args[0]
 		port := args[1]
 
-		err := k.PortSubsysAttach(ctx, name, port)
+		err := k.PortSubsysAttach(programCtx, name, port)
 		if err != nil {
 			return fmt.Errorf("AttachNqnToPort: %w", err)
 		}
@@ -133,20 +107,13 @@ var subsysDetachCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(2),
 	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 
 		name := args[0]
 		port := args[1]
 
-		err := k.PortDetachSubsys(ctx, name, port)
+		err := k.PortDetachSubsys(programCtx, name, port)
 		if err != nil {
 			return fmt.Errorf("DetachPortFromNqn: %w", err)
 		}
@@ -162,20 +129,13 @@ var subsysAllowHostCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(2),
 	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 
 		name := args[0]
 		hostNqn := args[1]
 
-		err := k.SubsysAllowHost(ctx, name, hostNqn)
+		err := k.SubsysAllowHost(programCtx, name, hostNqn)
 		if err != nil {
 			return fmt.Errorf("AllowHost: %w", err)
 		}
@@ -191,20 +151,13 @@ var subsysDisallowHostCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(2),
 	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 
 		name := args[0]
 		hostNqn := args[1]
 
-		err := k.SubsysDisallowHost(ctx, name, hostNqn)
+		err := k.SubsysDisallowHost(programCtx, name, hostNqn)
 		if err != nil {
 			return fmt.Errorf("DisallowHost: %w", err)
 		}
@@ -218,16 +171,9 @@ func listSubsys(cmd *cobra.Command, args []string, toComplete string) ([]string,
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 
-	ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-	defer cancel()
-
-	localExec := localexec.New(localexec.Config{})
-
-	ctx = logs.NewCtx(ctx, loggerInstance)
-
 	snip := nvmet.NewSnippets(localExec)
 
-	subsysList, err := snip.ListSubsys(ctx)
+	subsysList, err := snip.ListSubsys(programCtx)
 	if err != nil {
 		return nil, cobra.ShellCompDirectiveError
 	}
@@ -247,16 +193,9 @@ var subsysListCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(0),
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		snip := nvmet.NewSnippets(localExec)
 
-		subsysList, err := snip.ListSubsys(ctx)
+		subsysList, err := snip.ListSubsys(programCtx)
 		if err != nil {
 			return err
 		}
@@ -274,19 +213,12 @@ var subsysShowCmd = &cobra.Command{
 	Args:              cobra.ExactArgs(1),
 	ValidArgsFunction: listSubsys,
 	RunE: func(cmd *cobra.Command, args []string) error {
-		ctx, cancel := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
-		defer cancel()
-
-		localExec := localexec.New(localexec.Config{})
-
-		ctx = logs.NewCtx(ctx, loggerInstance)
-
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 
 		name := args[0]
 
-		err := k.ShowSubsys(ctx, name, os.Stdout)
+		err := k.ShowSubsys(programCtx, name, os.Stdout)
 		if err != nil {
 			return fmt.Errorf("ShowSubsys: %w", err)
 		}
