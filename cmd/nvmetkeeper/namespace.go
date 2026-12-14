@@ -10,14 +10,6 @@ import (
 	"meoe.io/poly-csi/pkg/utils/nvmet"
 )
 
-var namespaceCmd = &cobra.Command{
-	Use:   "namespace",
-	Short: "manage nvmet namespaces",
-	Long: `Namespaces are expected to be immutable most of the time, so there are currently no commands to alter namespace state.
-Namespace deletion is handled as part of subsys deletion.
-Separate functions for updating namespace configuration and namespace deletion may be added in the future.`,
-}
-
 type namespaceOptions struct {
 	Nsid          int    `flag:"nsid" usage:"" required:"true"`
 	DevicePath    string `flag:"device-path" usage:"" required:"true"`
@@ -30,9 +22,8 @@ var nsOpts = namespaceOptions{
 }
 
 func init() {
-	BindFlags(namespaceCmd, &nsOpts)
-	registerStringFlag(namespaceCmd, &subsysNqn, "subsys-nqn", "", singleCompletion(listSubsys))
-	namespaceCmd.AddCommand(namespaceCreateCmd)
+	BindFlags(namespaceCreateCmd, &nsOpts)
+	registerStringFlag(namespaceCreateCmd, &subsysNqn, "subsys-nqn", "", singleCompletion(listSubsys))
 }
 
 func BindFlags(cmd *cobra.Command, opts any) {
@@ -63,9 +54,9 @@ func BindFlags(cmd *cobra.Command, opts any) {
 }
 
 var namespaceCreateCmd = &cobra.Command{
-	Use:               "create --subsys-nqn nqn --device-path path --uuid uuid --guid uuid",
+	Use:               "add-ns --subsys-nqn nqn --device-path path --uuid uuid --guid uuid",
 	Short:             "Create nvmet namespace with given configuration. If requested namespace already exists, check that existing config matches requested one",
-	Example:           `nvmet_keeper namespace create --subsys-nqn nqn.2014-08.org.com.example:subsys --nsid 1 device-path /dev/null --uuid dbf6502b-6dc5-49ec-b983-791c8e05311b`,
+	Example:           `nvmet_keeper subsys add-ns --subsys-nqn nqn.2014-08.org.com.example:subsys --nsid 1 device-path /dev/null --uuid dbf6502b-6dc5-49ec-b983-791c8e05311b`,
 	Args:              cobra.NoArgs,
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {

@@ -64,7 +64,6 @@ func init() {
 
 	rootCmd.AddCommand(portCmd)
 	rootCmd.AddCommand(subsysCmd)
-	rootCmd.AddCommand(namespaceCmd)
 	rootCmd.AddCommand(configCmd)
 	rootCmd.AddCommand(hostCmd)
 	rootCmd.AddCommand(stateCmd)

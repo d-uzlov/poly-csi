@@ -47,6 +47,7 @@ func init() {
 	subsysCmd.AddCommand(subsysAllowHostCmd)
 	subsysCmd.AddCommand(subsysDisallowHostCmd)
 	subsysCmd.AddCommand(subsysShowCmd)
+	subsysCmd.AddCommand(namespaceCreateCmd)
 
 	// subsysCmd.AddCommand(subsysListCmd)
 }
