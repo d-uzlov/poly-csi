@@ -52,12 +52,6 @@ func init() {
 	// subsysCmd.AddCommand(subsysListCmd)
 }
 
-func registerStringFlag(cmd *cobra.Command, val *string, name string, usage string, completion cobra.CompletionFunc) {
-	cmd.PersistentFlags().StringVar(val, name, "", usage)
-	cmd.RegisterFlagCompletionFunc(name, completion)
-	cmd.MarkPersistentFlagRequired(name)
-}
-
 func listSubsys(toComplete string) ([]string, error) {
 	snip := nvmet.NewSnippets(localExec)
 
@@ -166,7 +160,7 @@ var subsysCreateCmd = &cobra.Command{
 var subsysDeleteCmd = &cobra.Command{
 	Use:               "delete --subsys-nqn nqn",
 	Short:             "delete nvmet subsys by nqn",
-	Example:           `nvmet_keeper subsys delete nqn.2014-08.org.com.example:subsys`,
+	Example:           `nvmet_keeper subsys delete --subsys-nqn nqn.2014-08.org.com.example:subsys`,
 	Args:              cobra.NoArgs,
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -184,7 +178,7 @@ var subsysDeleteCmd = &cobra.Command{
 var subsysPublishCmd = &cobra.Command{
 	Use:               "publish --subsys-nqn nqn --port port_name",
 	Short:             "Attach subsys to given port",
-	Example:           `nvmet_keeper subsys publish nqn.2014-08.org.com.example:subsys --port 2020`,
+	Example:           `nvmet_keeper subsys publish --subsys-nqn nqn.2014-08.org.com.example:subsys --port 2020`,
 	Args:              cobra.NoArgs,
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -222,7 +216,7 @@ var subsysUnpublishCmd = &cobra.Command{
 var subsysAllowHostCmd = &cobra.Command{
 	Use:               "allow --subsys-nqn nqn --host-nqn nqn",
 	Short:             "Allow a host to access subsystem",
-	Example:           `nvmet_keeper subsys allow nqn.2014-08.org.com.example:subsys --host-nqn nqn.2014-08.org.com.example:machine`,
+	Example:           `nvmet_keeper subsys allow --subsys-nqn nqn.2014-08.org.com.example:subsys --host-nqn nqn.2014-08.org.com.example:machine`,
 	Args:              cobra.NoArgs,
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -241,7 +235,7 @@ var subsysAllowHostCmd = &cobra.Command{
 var subsysDisallowHostCmd = &cobra.Command{
 	Use:               "disallow --subsys-nqn nqn --host-nqn nqn",
 	Short:             "Disallow a host to access subsystem",
-	Example:           `nvmet_keeper subsys disallow nqn.2014-08.org.com.example:subsys --host-nqn nqn.2014-08.org.com.example:machine`,
+	Example:           `nvmet_keeper subsys disallow --subsys-nqn nqn.2014-08.org.com.example:subsys --host-nqn nqn.2014-08.org.com.example:machine`,
 	Args:              cobra.ExactArgs(1),
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -280,7 +274,7 @@ var subsysListCmd = &cobra.Command{
 var subsysShowCmd = &cobra.Command{
 	Use:               "show --subsys-nqn nqn",
 	Short:             "Show detailed info relevant to subsystem",
-	Example:           `nvmet_keeper subsys show nqn.2014-08.org.com.example:subsys`,
+	Example:           `nvmet_keeper subsys show --subsys-nqn nqn.2014-08.org.com.example:subsys`,
 	Args:              cobra.NoArgs,
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {

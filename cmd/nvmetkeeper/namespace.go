@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"reflect"
 	"strconv"
 
 	"github.com/spf13/cobra"
@@ -24,33 +23,6 @@ var nsOpts = namespaceOptions{
 func init() {
 	BindFlags(namespaceCreateCmd, &nsOpts)
 	registerStringFlag(namespaceCreateCmd, &subsysNqn, "subsys-nqn", "", singleCompletion(listSubsys))
-}
-
-func BindFlags(cmd *cobra.Command, opts any) {
-	v := reflect.ValueOf(opts).Elem()
-	t := v.Type()
-
-	for i := 0; i < t.NumField(); i++ {
-		field := t.Field(i)
-		name := field.Tag.Get("flag")
-		if name == "" {
-			continue
-		}
-		usage := field.Tag.Get("usage")
-
-		switch ptr := v.Field(i).Addr().Interface().(type) {
-		case *string:
-			cmd.PersistentFlags().StringVar(ptr, name, *ptr, usage)
-		case *bool:
-			cmd.PersistentFlags().BoolVar(ptr, name, *ptr, usage)
-		case *int:
-			cmd.PersistentFlags().IntVar(ptr, name, *ptr, usage)
-		}
-
-		if field.Tag.Get("required") == "true" {
-			_ = cmd.MarkPersistentFlagRequired(name)
-		}
-	}
 }
 
 var namespaceCreateCmd = &cobra.Command{
