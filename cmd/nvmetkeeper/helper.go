@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"reflect"
 
 	"github.com/spf13/cobra"
@@ -8,8 +9,8 @@ import (
 
 func registerStringFlag(cmd *cobra.Command, val *string, name string, usage string, completion cobra.CompletionFunc) {
 	cmd.PersistentFlags().StringVar(val, name, "", usage)
-	cmd.RegisterFlagCompletionFunc(name, completion)
-	cmd.MarkPersistentFlagRequired(name)
+	Check(cmd.RegisterFlagCompletionFunc(name, completion))
+	Check(cmd.MarkPersistentFlagRequired(name))
 }
 
 func BindFlags(cmd *cobra.Command, opts any) {
@@ -31,18 +32,26 @@ func BindFlags(cmd *cobra.Command, opts any) {
 			cmd.PersistentFlags().BoolVar(ptr, name, *ptr, usage)
 		case *int:
 			cmd.PersistentFlags().IntVar(ptr, name, *ptr, usage)
+		default:
+			panic(fmt.Sprintf("unsupported var type: %T", ptr))
 		}
 
 		required := field.Tag.Get("required")
 		if required == "true" {
-			_ = cmd.MarkPersistentFlagRequired(name)
+			Check(cmd.MarkPersistentFlagRequired(name))
 		}
 
 		switch field.Tag.Get("complete") {
 		case "":
-			cmd.RegisterFlagCompletionFunc(name, cobra.NoFileCompletions)
+			Check(cmd.RegisterFlagCompletionFunc(name, cobra.NoFileCompletions))
 		case "-", "file":
 			// do nothing
 		}
+	}
+}
+
+func Check(err error) {
+	if err != nil {
+		panic(err)
 	}
 }
