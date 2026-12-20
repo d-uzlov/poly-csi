@@ -2,8 +2,15 @@ package nvmet
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/sha512"
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"hash/crc32"
+	"slices"
 	"strings"
 
 	"meoe.io/poly-csi/pkg/transport"
@@ -67,11 +74,17 @@ func (c Host) Validate() error {
 		if c.HostKey != strings.TrimSpace(c.HostKey) {
 			return fmt.Errorf("host_key has spaces")
 		}
+		if err := ValidateKey(c.HostKey); err != nil {
+			return fmt.Errorf("host_key is invalid: %w", err)
+		}
 		if c.ControllerKey == "" {
 			return fmt.Errorf("controller_key is empty")
 		}
 		if c.ControllerKey != strings.TrimSpace(c.ControllerKey) {
 			return fmt.Errorf("controller_key has spaces")
+		}
+		if err := ValidateKey(c.ControllerKey); err != nil {
+			return fmt.Errorf("controller_key is invalid: %w", err)
 		}
 		if c.HashType == "" {
 			return fmt.Errorf("hash_type is empty")
@@ -80,6 +93,107 @@ func (c Host) Validate() error {
 			return fmt.Errorf("dh_group is empty")
 		}
 	}
+	return nil
+}
+
+type HashType struct {
+	Name          string
+	Code          string
+	RequiredBytes []int
+}
+
+var (
+	HashNone   = HashType{Name: "raw", Code: "00", RequiredBytes: []int{32, 48, 64}}
+	HashSha256 = HashType{Name: "sha256", Code: "01", RequiredBytes: []int{32}}
+	HashSha384 = HashType{Name: "sha384", Code: "02", RequiredBytes: []int{48}}
+	HashSha512 = HashType{Name: "sha512", Code: "03", RequiredBytes: []int{64}}
+)
+
+func (ht HashType) CheckLength(keyLength int) bool {
+	return slices.Contains(ht.RequiredBytes, keyLength)
+}
+
+func MakeHostKey(hashType HashType, key []byte) string {
+	if hashType.CheckLength(len(key)) {
+		panic(fmt.Sprintf("hash %s needs %d bytes for key, but got %d", hashType.Name, hashType.RequiredBytes, len(key)))
+	}
+
+	checksum := crc32.ChecksumIEEE(key)
+	checksumBytes := make([]byte, 4)
+	binary.LittleEndian.PutUint32(checksumBytes, checksum)
+
+	b64 := base64.RawStdEncoding.EncodeToString(append(key, checksumBytes...))
+	return fmt.Sprintf("DHHC-1:%s:%s:", hashType.Code, b64)
+}
+
+func GenerateSha256(secret []byte, source string) string {
+	h := hmac.New(sha256.New, secret)
+	h.Write([]byte(source))
+	key := h.Sum(nil)
+
+	return MakeHostKey(HashSha256, key)
+}
+
+func GenerateSha512(secret []byte, source string) string {
+	h := hmac.New(sha512.New, secret)
+	h.Write([]byte(source))
+	key := h.Sum(nil)
+
+	return MakeHostKey(HashSha512, key)
+}
+
+func ValidateKey(encoded string) error {
+	split := strings.Split(encoded, ":")
+	if len(split) != 4 {
+		return fmt.Errorf("key must be in form DHHC-1:00:qwerty:")
+	}
+
+	prefix := split[0]
+	hashTypeCode := split[1]
+	keyB64 := split[2]
+	empty := split[3]
+
+	if prefix != "DHHC-1" {
+		return fmt.Errorf("key does not have 'DHHC-1' prefix")
+	}
+	var hashType HashType
+	switch hashTypeCode {
+	case "00":
+		hashType = HashNone
+	case "01":
+		hashType = HashSha256
+	case "02":
+		hashType = HashSha384
+	case "03":
+		hashType = HashSha512
+	default:
+		return fmt.Errorf("unknown hash type code '%s'", hashTypeCode)
+	}
+
+	keyWithCrc, err := base64.StdEncoding.DecodeString(keyB64)
+	if err != nil {
+		return fmt.Errorf("decode key as base64: %w", err)
+	}
+
+	if len(keyWithCrc) < 5 {
+		return fmt.Errorf("key does not have crc")
+	}
+	key := keyWithCrc[:len(keyWithCrc)-4]
+
+	if hashType.CheckLength(len(key)) {
+		return fmt.Errorf("hash %s needs %d bytes for key, but got %d", hashType.Name, hashType.RequiredBytes, len(key))
+	}
+
+	crc := binary.LittleEndian.Uint32(keyWithCrc[len(keyWithCrc)-4:])
+	calculatedCrc := crc32.ChecksumIEEE(key)
+	if calculatedCrc != crc {
+		return fmt.Errorf("CRC-32 mismatch: stated crc is %08x, actual is %08x", crc, calculatedCrc)
+	}
+
+	if empty != "" {
+		return fmt.Errorf("key has unexpected string after the last ':': '%s'", empty)
+	}
+
 	return nil
 }
 
