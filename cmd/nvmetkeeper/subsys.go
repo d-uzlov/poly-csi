@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 
@@ -265,7 +264,7 @@ var subsysListCmd = &cobra.Command{
 			return err
 		}
 		for _, v := range subsysList {
-			fmt.Fprint(os.Stderr, v)
+			fmt.Fprint(cmd.OutOrStdout(), v)
 		}
 		return nil
 	},
@@ -281,7 +280,7 @@ var subsysShowCmd = &cobra.Command{
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
 
-		err := k.ShowSubsys(programCtx, subsysNqn, os.Stdout)
+		err := k.ShowSubsys(programCtx, subsysNqn, cmd.OutOrStdout())
 		if err != nil {
 			return fmt.Errorf("ShowSubsys: %w", err)
 		}

@@ -74,7 +74,7 @@ func (c Host) Validate() error {
 		if c.HostKey != strings.TrimSpace(c.HostKey) {
 			return fmt.Errorf("host_key has spaces")
 		}
-		if err := ValidateKey(c.HostKey); err != nil {
+		if _, err := ParseKey(c.HostKey); err != nil {
 			return fmt.Errorf("host_key is invalid: %w", err)
 		}
 		if c.ControllerKey == "" {
@@ -83,7 +83,7 @@ func (c Host) Validate() error {
 		if c.ControllerKey != strings.TrimSpace(c.ControllerKey) {
 			return fmt.Errorf("controller_key has spaces")
 		}
-		if err := ValidateKey(c.ControllerKey); err != nil {
+		if _, err := ParseKey(c.ControllerKey); err != nil {
 			return fmt.Errorf("controller_key is invalid: %w", err)
 		}
 		if c.HashType == "" {
@@ -113,8 +113,14 @@ func (ht HashType) CheckLength(keyLength int) bool {
 	return slices.Contains(ht.RequiredBytes, keyLength)
 }
 
+type HostKey struct {
+	Type string
+	Hash HashType
+	Key  []byte
+}
+
 func MakeHostKey(hashType HashType, key []byte) string {
-	if hashType.CheckLength(len(key)) {
+	if !hashType.CheckLength(len(key)) {
 		panic(fmt.Sprintf("hash %s needs %d bytes for key, but got %d", hashType.Name, hashType.RequiredBytes, len(key)))
 	}
 
@@ -142,10 +148,11 @@ func GenerateSha512(secret []byte, source string) string {
 	return MakeHostKey(HashSha512, key)
 }
 
-func ValidateKey(encoded string) error {
+func ParseKey(encoded string) (HostKey, error) {
+
 	split := strings.Split(encoded, ":")
 	if len(split) != 4 {
-		return fmt.Errorf("key must be in form DHHC-1:00:qwerty:")
+		return HostKey{}, fmt.Errorf("key must be in form DHHC-1:00:qwerty:")
 	}
 
 	prefix := split[0]
@@ -154,7 +161,7 @@ func ValidateKey(encoded string) error {
 	empty := split[3]
 
 	if prefix != "DHHC-1" {
-		return fmt.Errorf("key does not have 'DHHC-1' prefix")
+		return HostKey{}, fmt.Errorf("key does not have 'DHHC-1' prefix")
 	}
 	var hashType HashType
 	switch hashTypeCode {
@@ -167,34 +174,38 @@ func ValidateKey(encoded string) error {
 	case "03":
 		hashType = HashSha512
 	default:
-		return fmt.Errorf("unknown hash type code '%s'", hashTypeCode)
+		return HostKey{}, fmt.Errorf("unknown hash type code '%s'", hashTypeCode)
 	}
 
 	keyWithCrc, err := base64.StdEncoding.DecodeString(keyB64)
 	if err != nil {
-		return fmt.Errorf("decode key as base64: %w", err)
+		return HostKey{}, fmt.Errorf("decode key as base64: %w", err)
 	}
 
 	if len(keyWithCrc) < 5 {
-		return fmt.Errorf("key does not have crc")
+		return HostKey{}, fmt.Errorf("key does not have crc")
 	}
 	key := keyWithCrc[:len(keyWithCrc)-4]
 
-	if hashType.CheckLength(len(key)) {
-		return fmt.Errorf("hash %s needs %d bytes for key, but got %d", hashType.Name, hashType.RequiredBytes, len(key))
+	if !hashType.CheckLength(len(key)) {
+		return HostKey{}, fmt.Errorf("hash %s needs %d bytes for key, but got %d", hashType.Name, hashType.RequiredBytes, len(key))
 	}
 
 	crc := binary.LittleEndian.Uint32(keyWithCrc[len(keyWithCrc)-4:])
 	calculatedCrc := crc32.ChecksumIEEE(key)
 	if calculatedCrc != crc {
-		return fmt.Errorf("CRC-32 mismatch: stated crc is %08x, actual is %08x", crc, calculatedCrc)
+		return HostKey{}, fmt.Errorf("CRC-32 mismatch: stated crc is %08x, actual is %08x", crc, calculatedCrc)
 	}
 
 	if empty != "" {
-		return fmt.Errorf("key has unexpected string after the last ':': '%s'", empty)
+		return HostKey{}, fmt.Errorf("key has unexpected string after the last ':': '%s'", empty)
 	}
 
-	return nil
+	return HostKey{
+		Type: prefix,
+		Hash: hashType,
+		Key:  key,
+	}, nil
 }
 
 type HostSnippets struct {

@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
@@ -27,7 +26,7 @@ var stateShowCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
-		err := k.ShowState(programCtx, os.Stdout)
+		err := k.ShowState(programCtx, cmd.OutOrStdout())
 		if err != nil {
 			return fmt.Errorf("ShowState: %w", err)
 		}

@@ -26,6 +26,10 @@ func init() {
 	Check(hostCreateNoAuthCmd.MarkPersistentFlagRequired("host-nqn"))
 	Check(hostCreateNoAuthCmd.RegisterFlagCompletionFunc("host-nqn", singleCompletion(listHosts)))
 
+	hostShowCmd.PersistentFlags().StringVar(&hostOpts.Nqn, "host-nqn", "", "")
+	Check(hostShowCmd.MarkPersistentFlagRequired("host-nqn"))
+	Check(hostShowCmd.RegisterFlagCompletionFunc("host-nqn", singleCompletion(listHosts)))
+
 	BindFlags(hostCreateSecureCmd, &hostOpts)
 	Check(hostCreateSecureCmd.RegisterFlagCompletionFunc("host-nqn", singleCompletion(listHosts)))
 	Check(hostCreateSecureCmd.RegisterFlagCompletionFunc("hash-type", cobra.FixedCompletions([]cobra.Completion{"hmac(sha256)", "hmac(sha384)", "hmac(sha512)"}, cobra.ShellCompDirectiveNoFileComp)))
@@ -33,6 +37,7 @@ func init() {
 
 	hostCmd.AddCommand(hostCreateNoAuthCmd)
 	hostCmd.AddCommand(hostCreateSecureCmd)
+	hostCmd.AddCommand(hostShowCmd)
 }
 
 func listHosts(toComplete string) ([]string, error) {
@@ -91,7 +96,7 @@ var hostCreateSecureCmd = &cobra.Command{
 	Example: `
 nvmet_keeper host create --host-nqn nqn.2014-08.org.com.example:machine --host-key qwe --controller-key key --hash-type type --dh-group group
 
-- host_key and controller_key must be generated using 'nvme gen-dhchap-key'.
+- host_key and controller_key can be generated using 'nvme gen-dhchap-key'.
 - hash_type must be a value supported by your Linux kernel. For example: hmac(sha256), hmac(sha384), hmac(sha512)
 - dh_group must be a value supported by your Linux kernel. For example: 0, ffdhe2048, ffdhe3072, ffdhe4096, ffdhe6144, ffdhe8192
 `,
@@ -117,6 +122,23 @@ nvmet_keeper host create --host-nqn nqn.2014-08.org.com.example:machine --host-k
 			return fmt.Errorf("CreatePort: %w", err)
 		}
 		fmt.Println("created host", c.Nqn)
+		return nil
+	},
+}
+
+var hostShowCmd = &cobra.Command{
+	Use:   "show --host-nqn nqn",
+	Short: "Show detailed info about host",
+	Example: `nvmet_keeper host show --host-nqn nqn.2014-08.org.com.example:machine`,
+	Args:              cobra.NoArgs,
+	ValidArgsFunction: cobra.NoFileCompletions,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		saveState := true
+		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
+		err := k.ShowHost(programCtx, hostOpts.Nqn, cmd.OutOrStdout())
+		if err != nil {
+			return fmt.Errorf("ShowHost: %w", err)
+		}
 		return nil
 	},
 }

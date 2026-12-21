@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 	"meoe.io/poly-csi/pkg/nvmetkeeper"
@@ -29,7 +28,7 @@ var compareHostCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
-		err := k.CompareHostState(programCtx, os.Stdout)
+		err := k.CompareHostState(programCtx, cmd.OutOrStdout())
 		if err != nil {
 			return fmt.Errorf("CompareHostState: %w", err)
 		}
@@ -46,7 +45,7 @@ var comparePortCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
-		err := k.ComparePortState(programCtx, os.Stdout)
+		err := k.ComparePortState(programCtx, cmd.OutOrStdout())
 		if err != nil {
 			return fmt.Errorf("ComparePortState: %w", err)
 		}
@@ -63,7 +62,7 @@ var compareSubsysCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
-		err := k.CompareSubsysState(programCtx, os.Stdout)
+		err := k.CompareSubsysState(programCtx, cmd.OutOrStdout())
 		if err != nil {
 			return fmt.Errorf("CompareSubsysState: %w", err)
 		}
@@ -79,15 +78,15 @@ var compareAllCmd = &cobra.Command{
 	RunE: func(cmd *cobra.Command, args []string) error {
 		saveState := true
 		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
-		err := k.ComparePortState(programCtx, os.Stdout)
+		err := k.ComparePortState(programCtx, cmd.OutOrStdout())
 		if err != nil {
 			return fmt.Errorf("ComparePortState: %w", err)
 		}
-		err = k.CompareHostState(programCtx, os.Stdout)
+		err = k.CompareHostState(programCtx, cmd.OutOrStdout())
 		if err != nil {
 			return fmt.Errorf("CompareHostState: %w", err)
 		}
-		err = k.CompareSubsysState(programCtx, os.Stdout)
+		err = k.CompareSubsysState(programCtx, cmd.OutOrStdout())
 		if err != nil {
 			return fmt.Errorf("CompareSubsysState: %w", err)
 		}

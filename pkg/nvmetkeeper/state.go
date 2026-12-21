@@ -6,6 +6,7 @@ import (
 	"io"
 	"slices"
 
+	"meoe.io/poly-csi/pkg/utils/nvmet"
 	"meoe.io/poly-csi/pkg/utils/set"
 )
 
@@ -326,6 +327,15 @@ func (k *NvmetKeeper) ShowSubsys(ctx context.Context, nqn string, w io.Writer) e
 		return fmt.Errorf("list ports: %w", err)
 	}
 
+	subsys := snip.Subsys(nqn)
+	s, err := subsys.Read(ctx)
+	if err != nil {
+		return fmt.Errorf("read subsys data: %w", err)
+	}
+	if s == nil {
+		return fmt.Errorf("subsys does not exist")
+	}
+
 	relevantPorts := []string{}
 
 	for _, v := range ports {
@@ -345,15 +355,6 @@ func (k *NvmetKeeper) ShowSubsys(ctx context.Context, nqn string, w io.Writer) e
 		if slices.Contains(attachments, nqn) {
 			relevantPorts = append(relevantPorts, v)
 		}
-	}
-
-	subsys := snip.Subsys(nqn)
-	s, err := subsys.Read(ctx)
-	if err != nil {
-		return fmt.Errorf("read subsys data: %w", err)
-	}
-	if s == nil {
-		return fmt.Errorf("subsys does not exist")
 	}
 
 	fmt.Fprintf(w, "  subsys %s: \n", s.Nqn)
@@ -402,6 +403,83 @@ func (k *NvmetKeeper) ShowSubsys(ctx context.Context, nqn string, w io.Writer) e
 		}
 	} else {
 		fmt.Fprintf(w, "    ports: []\n")
+	}
+
+	return nil
+}
+
+func (k *NvmetKeeper) ShowHost(ctx context.Context, nqn string, w io.Writer) error {
+	snip := k.snip
+	subsystems, err := snip.ListSubsys(ctx)
+	if err != nil {
+		return fmt.Errorf("list ports: %w", err)
+	}
+
+	host := snip.Host(nqn)
+	h, err := host.Read(ctx)
+	if err != nil {
+		return fmt.Errorf("read host data: %w", err)
+	}
+	if h == nil {
+		return fmt.Errorf("host does not exist")
+	}
+
+	relevantSubsystems := []string{}
+
+	for _, v := range subsystems {
+		subsys := snip.Subsys(v)
+		s, err := subsys.Read(ctx)
+		if err != nil {
+			return fmt.Errorf("read subsys %s: %w", v, err)
+		}
+		if s == nil {
+			return fmt.Errorf("read subsys %s: not found", v)
+		}
+
+		allowedHosts, err := subsys.ListAttachedHosts(ctx)
+		if err != nil {
+			return fmt.Errorf("list subsys %s allowed hosts: %w", v, err)
+		}
+		if slices.Contains(allowedHosts, nqn) {
+			relevantSubsystems = append(relevantSubsystems, v)
+		}
+	}
+
+	if h.NeedAuth {
+		fmt.Fprintf(w, "  host %s:\n", h.Nqn)
+		fmt.Fprintf(w, "  dh_group: %s\n", h.DhGroup)
+		fmt.Fprintf(w, "  hash_type: %s\n", h.HashType)
+		if h.HostKey == "" {
+			fmt.Fprintf(w, "  host_key: empty\n")
+		} else {
+			key, err := nvmet.ParseKey(h.HostKey)
+			if err != nil {
+				fmt.Fprintf(w, "  host_key: failed to parse: %s\n", err.Error())
+			} else {
+				fmt.Fprintf(w, "  host_key: type %s, hash_type %s, key_length %d\n", key.Type, key.Hash.Name, len(key.Key))
+			}
+		}
+		if h.ControllerKey == "" {
+			fmt.Fprintf(w, "  controller_key: empty\n")
+		} else {
+			key, err := nvmet.ParseKey(h.ControllerKey)
+			if err != nil {
+				fmt.Fprintf(w, "  controller_key: failed to parse: %s\n", err.Error())
+			} else {
+				fmt.Fprintf(w, "  controller_key: type %s, hash_type %s, key_length %d\n", key.Type, key.Hash.Name, len(key.Key))
+			}
+		}
+	} else {
+		fmt.Fprintf(w, "  host %s: no auth\n", h.Nqn)
+	}
+
+	if len(relevantSubsystems) != 0 {
+		fmt.Fprintf(w, "  allowed in subsystems:\n")
+		for _, h := range relevantSubsystems {
+			fmt.Fprintf(w, "      %s\n", h)
+		}
+	} else {
+		fmt.Fprintf(w, "  allowed in subsystems: []\n")
 	}
 
 	return nil
