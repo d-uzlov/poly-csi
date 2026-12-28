@@ -26,6 +26,11 @@ func init() {
 	Check(hostCreateNoAuthCmd.MarkPersistentFlagRequired("host-nqn"))
 	Check(hostCreateNoAuthCmd.RegisterFlagCompletionFunc("host-nqn", singleCompletion(listHosts)))
 
+	hostDeleteCmd.PersistentFlags().StringVar(&hostOpts.Nqn, "host-nqn", "", "")
+	Check(hostDeleteCmd.MarkPersistentFlagRequired("host-nqn"))
+	Check(hostDeleteCmd.RegisterFlagCompletionFunc("host-nqn", singleCompletion(listHosts)))
+	hostDeleteCmd.PersistentFlags().BoolVar(&force, "force", false, "delete even if still used")
+
 	hostShowCmd.PersistentFlags().StringVar(&hostOpts.Nqn, "host-nqn", "", "")
 	Check(hostShowCmd.MarkPersistentFlagRequired("host-nqn"))
 	Check(hostShowCmd.RegisterFlagCompletionFunc("host-nqn", singleCompletion(listHosts)))
@@ -38,6 +43,7 @@ func init() {
 	hostCmd.AddCommand(hostCreateNoAuthCmd)
 	hostCmd.AddCommand(hostCreateSecureCmd)
 	hostCmd.AddCommand(hostShowCmd)
+	hostCmd.AddCommand(hostDeleteCmd)
 }
 
 func listHosts(toComplete string) ([]string, error) {
@@ -83,7 +89,7 @@ var hostCreateNoAuthCmd = &cobra.Command{
 		}
 		err = k.HostCreate(programCtx, c)
 		if err != nil {
-			return fmt.Errorf("CreatePort: %w", err)
+			return fmt.Errorf("HostCreate: %w", err)
 		}
 		fmt.Println("created host", c.Nqn)
 		return nil
@@ -119,7 +125,7 @@ nvmet_keeper host create --host-nqn nqn.2014-08.org.com.example:machine --host-k
 		}
 		err = k.HostCreate(programCtx, c)
 		if err != nil {
-			return fmt.Errorf("CreatePort: %w", err)
+			return fmt.Errorf("HostCreate: %w", err)
 		}
 		fmt.Println("created host", c.Nqn)
 		return nil
@@ -127,9 +133,9 @@ nvmet_keeper host create --host-nqn nqn.2014-08.org.com.example:machine --host-k
 }
 
 var hostShowCmd = &cobra.Command{
-	Use:   "show --host-nqn nqn",
-	Short: "Show detailed info about host",
-	Example: `nvmet_keeper host show --host-nqn nqn.2014-08.org.com.example:machine`,
+	Use:               "show --host-nqn nqn",
+	Short:             "Show detailed info about host",
+	Example:           `nvmet_keeper host show --host-nqn nqn.2014-08.org.com.example:machine`,
 	Args:              cobra.NoArgs,
 	ValidArgsFunction: cobra.NoFileCompletions,
 	RunE: func(cmd *cobra.Command, args []string) error {
@@ -139,6 +145,24 @@ var hostShowCmd = &cobra.Command{
 		if err != nil {
 			return fmt.Errorf("ShowHost: %w", err)
 		}
+		return nil
+	},
+}
+
+var hostDeleteCmd = &cobra.Command{
+	Use:               "delete --host-nqn nqn",
+	Short:             "Delete nvmet host with given name. If host does not exist, command finished without an error.",
+	Example:           `nvmet_keeper host delete --host-nqn nqn.2014-08.org.com.example:machine`,
+	Args:              cobra.NoArgs,
+	ValidArgsFunction: cobra.NoFileCompletions,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		saveState := true
+		k := nvmetkeeper.New(localExec, configFolder, useSudo, saveState)
+		err := k.HostDelete(programCtx, hostOpts.Nqn, force)
+		if err != nil {
+			return fmt.Errorf("HostDelete: %w", err)
+		}
+		fmt.Println("deleted host", hostOpts.Nqn)
 		return nil
 	},
 }

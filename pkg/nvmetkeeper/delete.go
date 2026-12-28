@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"meoe.io/poly-csi/pkg/utils/nvmet"
 )
@@ -105,4 +106,33 @@ func (k *NvmetKeeper) SubsysDelete(ctx context.Context, subsysNqn string, force 
 	}
 
 	return nil
+}
+
+func (k *NvmetKeeper) HostDelete(ctx context.Context, hostNqn string, force bool) error {
+	snip := nvmet.NewSnippets(k.tr)
+
+	err := snip.Host(hostNqn).Delete(ctx)
+	if err == nil {
+		return nil
+	}
+	if !strings.Contains(err.Error(), "device or resource busy") {
+		return err
+	}
+	if !force {
+		return fmt.Errorf("host is still used, can't delete it")
+	}
+
+	subsysList, err := snip.ListSubsys(ctx)
+	if err != nil {
+		return err
+	}
+
+	for _, v := range subsysList {
+		err := snip.Subsys(v).DisallowHost(ctx, hostNqn)
+		if err != nil {
+			return fmt.Errorf("remove host from '%s': %w", v, err)
+		}
+	}
+
+	return snip.Host(hostNqn).Delete(ctx)
 }
