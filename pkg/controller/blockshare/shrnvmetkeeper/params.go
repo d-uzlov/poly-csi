@@ -7,8 +7,6 @@ import (
 	"meoe.io/poly-csi/pkg/utils/serialmaps"
 )
 
-var nvmetKeeperCmd = []string{"nvmet_keeper"}
-
 type globalParams struct {
 	nqnBase string
 }

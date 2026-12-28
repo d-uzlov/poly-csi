@@ -65,34 +65,35 @@ func (sh *share) PrepareShare(ctx context.Context) error {
 		return err
 	}
 
-	cmd := append(nvmetKeeperCmd, "subsys", "create", nvmet.Subsys{
+	snip := NewSnippets(sh.tr)
+
+	err = snip.SubsysCreate(ctx, nvmet.Subsys{
 		Nqn:          sh.Nqn,
 		AllowAnyHost: allowAnyHost,
-	}.Json())
-	err = transport.CheckedRun(ctx, sh.tr, cmd)
+	})
 	if err != nil {
 		return fmt.Errorf("subsys create: %w", err)
 	}
 
-	cmd = append(nvmetKeeperCmd, "subsys", "attach", sh.Nqn, sh.NvmePortName)
-	err = transport.CheckedRun(ctx, sh.tr, cmd)
+	err = snip.SubsysPublish(ctx, sh.Nqn, sh.NvmePortName)
 	if err != nil {
-		return fmt.Errorf("subsys attach: %w", err)
+		return fmt.Errorf("subsys publish: %w", err)
 	}
 
 	return nil
 }
 
 func (sh *share) AttachPath(ctx context.Context, fsPath string, index int) error {
-	cmd := append(nvmetKeeperCmd, "namespace", "create", nvmet.Ns{
+	snip := NewSnippets(sh.tr)
+
+	err := snip.SubsysAddNs(ctx, nvmet.Ns{
 		Nqn:        sh.Nqn,
 		Nsid:       fmt.Sprintf("%d", index+1),
 		DevicePath: fsPath,
 		Enabled:    true,
-	}.Json())
-	err := transport.CheckedRun(ctx, sh.tr, cmd)
+	})
 	if err != nil {
-		return fmt.Errorf("namespace create: %w", err)
+		return fmt.Errorf("create namespace: %w", err)
 	}
 
 	return nil
@@ -103,14 +104,14 @@ func (sh *share) AttachVolume(ctx context.Context, volume any, index int) error 
 }
 
 func (sh *share) DeleteShare(ctx context.Context) error {
-	cmd := append(nvmetKeeperCmd, "subsys", "detach", sh.Nqn, sh.NvmePortName)
-	err := transport.CheckedRun(ctx, sh.tr, cmd)
+	snip := NewSnippets(sh.tr)
+
+	err := snip.SubsysUnpublish(ctx, sh.Nqn, sh.NvmePortName)
 	if err != nil {
-		return fmt.Errorf("subsys detach: %w", err)
+		return fmt.Errorf("subsys unpublish: %w", err)
 	}
 
-	cmd = append(nvmetKeeperCmd, "subsys", "delete", sh.Nqn)
-	err = transport.CheckedRun(ctx, sh.tr, cmd)
+	err = snip.SubsysDelete(ctx, sh.Nqn)
 	if err != nil {
 		return fmt.Errorf("subsys delete: %w", err)
 	}
