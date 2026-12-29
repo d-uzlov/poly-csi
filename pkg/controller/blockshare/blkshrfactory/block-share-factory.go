@@ -8,6 +8,7 @@ import (
 
 	"meoe.io/poly-csi/pkg/controller/blockshare"
 	"meoe.io/poly-csi/pkg/controller/blockshare/shrnbd"
+	"meoe.io/poly-csi/pkg/controller/blockshare/shrnbdkit"
 	"meoe.io/poly-csi/pkg/controller/blockshare/shrnvmetkeeper"
 	"meoe.io/poly-csi/pkg/controller/blockshare/shrnvmetkernel"
 	"meoe.io/poly-csi/pkg/controller/blockshare/shrtargetcli"
@@ -25,7 +26,8 @@ const (
 	shareTnNfs       = "truenas-nfs"
 	shareTnIscsi     = "truenas-iscsi"
 	shareSamba       = "samba"
-	shareNbd         = "nbd"
+	shareNbdServer   = "nbd-server"
+	shareNbdkit      = "nbdkit"
 	shareVblade      = "vblade"
 )
 
@@ -36,12 +38,9 @@ var types = map[string]InflateFunc{
 	shareNvmetKeeper: shrnvmetkeeper.New,
 	shareTargetcli:   shrtargetcli.New,
 	shareTnIscsi:     shrtniscsi.New,
-	shareNbd:         shrnbd.New,
+	shareNbdServer:   shrnbd.New,
 	shareVblade:      shrvblade.New,
-	// shareZfsSharenfs: shrzfssharenfs.New,
-	// shareNfs:         shrnfs.New,
-	// shareTnNfs:       shrtnnfs.New,
-	// shareSamba:       shrsamba.New,
+	shareNbdkit:      shrnbdkit.New,
 }
 
 func ShareFromType(tr transport.Transport, vmType string, globalParams map[string]string) (blockshare.Manager, error) {

@@ -25,9 +25,10 @@ parameters:
   block.storage.reservedPercent: 0%
   block.storage.volblocksize: 32k
 
-  block.share.type: nbd
+  block.share.type: nbdkit
   block.share.id: '{{.K8sNs}}.{{.K8sPvc}}.{{.RequestName}}'
-  block.share.connectPort: '10809'
+  block.share.connectPort: '10810'
+  block.share.shareFolder: /opt/nbdkit-10810-shares
 
   block.connector.id: nbd
   block.connector.preset: ''
@@ -36,5 +37,4 @@ parameters:
 
 mountOptions:
 - noatime
-- nodiratime
 - discard

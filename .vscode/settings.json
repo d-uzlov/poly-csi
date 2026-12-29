@@ -112,6 +112,7 @@
     "mtype",
     "multipath",
     "multipathd",
+    "nbdkit",
     "nbdublk",
     "ncat",
     "noatime",
